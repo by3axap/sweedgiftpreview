@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Новогодняя открытка 2027</title>
 <script src="vendor/heic2any.min.js"></script>
-<script src="vendor/face-api.js"></script>
 <style>
 :root{
   --bg:#ffffff;
@@ -406,9 +405,10 @@ html,body{
 .in-site .close-btn[hidden]{display:none}
 .in-site .close-btn svg{display:none}
 .in-site .close-btn::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end14">
-<script src="shared/gift-end.js?v=20261224end14"></script>
-<script src="shared/marquee.js?v=20261224end14"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end17">
+<script src="vendor/mediapipe/vision_bundle.js"></script>
+<script src="shared/gift-end.js?v=20261224end17"></script>
+<script src="shared/marquee.js?v=20261224end17"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -836,6 +836,7 @@ let preloaderFadeTimer = 0;
 function transitionPreloaderToDropzone(){
   if(preloaderFadeTimer) clearTimeout(preloaderFadeTimer);
   appState = 'dropzone';
+  setTimeout(() => ensureFaceModels().catch(() => {}), 900);
   viewDropzone.hidden = false;
   viewDropzone.classList.remove('is-fading-out');
   btnPrimary.textContent = 'Сделать селфи';
@@ -888,7 +889,7 @@ function setAppState(next){
 }
 
 /* ================= Card / Face UV Unwrap / Fast Optimization Engine ================= */
-const N = 48, NV = N + 1;
+const N = 72, NV = N + 1;
 const EXPORT_W = 1080, EXPORT_H = 1920;
 const DECK_SIZE = 14;
 const MORPH_MIN_SCALE = 0.92;
@@ -984,128 +985,97 @@ function shuffle(arr){
 let wishTurn = Math.floor(Math.random() * WISHES.length);
 function nextWish(){ return WISHES[wishTurn++ % WISHES.length]; }
 
-async function ensureFaceModels(){
-  if(faceModelsReady) return faceModelsReady;
-  faceModelsReady = (async()=>{
-    if(typeof faceapi === 'undefined') return false;
-    const MODEL_URL = new URL('vendor/face-api', location.href).href;
-    const load = () => Promise.all([
-      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-      faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
-    ]);
+/* ================= Поиск лица: 468 точек MediaPipe ================= */
+const MP_DIR = new URL('vendor/mediapipe', location.href).href;
+// Модель берём файлами с сайта; с диска (file://) или при сбое — из vendor/mediapipe/local.js
+async function createLandmarker(){
+  const { FilesetResolver, FaceLandmarker } = window.MPVision;
+  const sources = [];
+  if(location.protocol !== 'file:') sources.push(async () => ({
+    vision: await FilesetResolver.forVisionTasks(MP_DIR),
+    model: { modelAssetPath: MP_DIR + '/face_landmarker.task' }
+  }));
+  sources.push(async () => {
+    await GiftCam.script('vendor/mediapipe/local.js');
+    const L = window.MP_LOCAL, url = (b, type) => URL.createObjectURL(new Blob([GiftCam.bytes(b)], { type }));
+    return {
+      vision: { wasmLoaderPath: url(L.js, 'text/javascript'), wasmBinaryPath: url(L.wasm, 'application/wasm') },
+      model: { modelAssetBuffer: GiftCam.bytes(L.model) }
+    };
+  });
+  let error;
+  for(const source of sources){
     try{
-      if(location.protocol !== 'file:'){
-        try{ await load(); return true; }catch(e){ console.warn('face-api: берём локальную копию моделей', e); }
-      }
-      // с диска (file://) fetch запрещён: модели лежат в обычном скрипте
-      await GiftCam.script('vendor/face-api/local.js');
-      const net = window.fetch;
-      window.fetch = async (u, o) => {
-        const f = window.FACE_LOCAL[String(u && u.url || u).split('/').pop()];
-        return f ? new Response(GiftCam.bytes(f)) : net.call(window, u, o);
-      };
-      faceapi.env.getEnv().fetch = window.fetch;
-      try{ await load(); }finally{ window.fetch = net; }
-      return true;
-    }catch(e){
-      console.warn('face-api load failed, fallback active:', e);
-      return false;
-    }
-  })();
+      const { vision, model } = await source();
+      return await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { ...model, delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 5,
+        minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4
+      });
+    }catch(e){ error = e; }
+  }
+  throw error;
+}
+function ensureFaceModels(){
+  if(!faceModelsReady) faceModelsReady = createLandmarker().catch(e => { faceModelsReady = null; throw e; });
   return faceModelsReady;
 }
-
-function avgPts(pts){
-  let sx = 0, sy = 0;
-  for(const p of pts){ sx += p.x; sy += p.y; }
-  return {x: sx / pts.length, y: sy / pts.length};
+// пока идёт заставка, только скачиваем файлы: запуск движка подтормаживал бы анимацию
+function warmFaceModels(){
+  if(location.protocol === 'file:') return;
+  for(const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'face_landmarker.task']) fetch(MP_DIR + '/' + f).then(r => r.blob()).catch(() => {});
 }
 
-function fallbackFindFace(src){
-  const S = 140, k = S / Math.max(src.width, src.height);
-  const w = Math.max(1, Math.round(src.width * k)), h = Math.max(1, Math.round(src.height * k));
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(src, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h);
-  for(let i = 0; i < w * h; i++){
-    const r = d[i*4], g = d[i*4+1], b = d[i*4+2];
-    const Y = 0.299*r + 0.587*g + 0.114*b;
-    const Cr = (r-Y)*0.713 + 128, Cb = (b-Y)*0.564 + 128;
-    m[i] = (Cr>136 && Cr<175 && Cb>77 && Cb<128 && Y>45 && r>g) ? 1 : 0;
+/* Кусок фото на квадратном холсте: центр cx,cy, сторона side, поворот ang. Точки возвращаются в координатах фото. */
+const probe = document.createElement('canvas');
+function detectIn(lmk, src, cx, cy, side, ang, size){
+  probe.width = probe.height = size;
+  const g = probe.getContext('2d', {willReadFrequently:true}), k = size / side, c = Math.cos(ang), n = Math.sin(ang);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, size, size);
+  g.imageSmoothingQuality = 'high';
+  g.translate(size/2, size/2); g.scale(k, k); g.rotate(-ang); g.translate(-cx, -cy);
+  g.drawImage(src, 0, 0);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  let best = null, area = 0;
+  for(const lm of lmk.detect(probe).faceLandmarks){
+    const pts = lm.slice(0, 468).map(p => {
+      const x = (p.x - 0.5) * side, y = (p.y - 0.5) * side;
+      return { x: cx + x*c - y*n, y: cy + x*n + y*c };
+    });
+    const a = Math.hypot(pts[10].x - pts[152].x, pts[10].y - pts[152].y) * Math.max(
+      Math.hypot(pts[234].x - pts[454].x, pts[234].y - pts[454].y), Math.hypot(pts[4].x - pts[234].x, pts[4].y - pts[234].y), Math.hypot(pts[4].x - pts[454].x, pts[4].y - pts[454].y));
+    if(a > area){ area = a; best = pts; }
   }
-  const lab = new Int32Array(w*h).fill(-1), comps = [], st = [];
-  for(let i = 0; i < w*h; i++){
-    if(!m[i] || lab[i] >= 0) continue;
-    const id = comps.length;
-    let n=0, sx=0, sy=0, minY=h, maxY=0, minX=w, maxX=0;
-    st.push(i); lab[i] = id;
-    while(st.length){
-      const p = st.pop(), px = p % w, py = (p / w) | 0;
-      n++; sx += px; sy += py;
-      if(py<minY) minY=py; if(py>maxY) maxY=py;
-      if(px<minX) minX=px; if(px>maxX) maxX=px;
-      for(const q of [p-1, p+1, p-w, p+w]){
-        if(q<0 || q>=w*h) continue;
-        if((q===p-1 && px===0) || (q===p+1 && px===w-1)) continue;
-        if(m[q] && lab[q]<0){ lab[q]=id; st.push(q); }
-      }
-    }
-    const cx = sx/n/w - 0.5, cy = sy/n/h - 0.45;
-    comps.push({id, n, minY, maxY, minX, maxX, score: n * Math.exp(-(cx*cx+cy*cy)*6)});
-  }
-  comps.sort((a,b) => b.score - a.score);
-  const C = comps[0];
-  if(!C || C.n < w*h*0.01){
-    const s = Math.min(src.width, src.height);
-    return {
-      cx: src.width/2, cy: src.height*0.45, size: s*0.9,
-      eL: {x: src.width*0.36, y: src.height*0.40},
-      eR: {x: src.width*0.64, y: src.height*0.40},
-      nose: {x: src.width*0.50, y: src.height*0.52},
-      mouth: {x: src.width*0.50, y: src.height*0.66}
-    };
-  }
-  const fx0 = C.minX/k, fx1 = C.maxX/k, fy0 = C.minY/k, fy1 = C.maxY/k;
-  const fw = fx1 - fx0, fh = fy1 - fy0;
-  const cx = (fx0+fx1)/2, cy = fy0 + fh*0.46;
-  return {
-    cx, cy, size: Math.max(fw*1.45, fh*1.32),
-    eL: {x: cx-fw*0.22, y: cy-fh*0.10},
-    eR: {x: cx+fw*0.22, y: cy-fh*0.10},
-    nose: {x: cx, y: cy+fh*0.08},
-    mouth: {x: cx, y: cy+fh*0.28}
-  };
+  return best;
 }
-
-// Fast face scan: uses smaller inputSize:224 for ~2.5x quicker start!
-async function detectFaceFast(src){
-  const ok = await ensureFaceModels();
-  if(ok){
-    try{
-      const det = await faceapi
-        .detectSingleFace(src, new faceapi.TinyFaceDetectorOptions({inputSize:224, scoreThreshold:0.25}))
-        .withFaceLandmarks(true);
-      if(det && det.landmarks){
-        const lm = det.landmarks;
-        const eL = avgPts(lm.getLeftEye());
-        const eR = avgPts(lm.getRightEye());
-        const nosePts = lm.getNose();
-        const nose = nosePts[3] || avgPts(nosePts);
-        const mouth = avgPts(lm.getMouth());
-        const jaw = lm.getJawOutline();
-        const dbox = det.detection.box;
-        const eyeDist = Math.hypot(eR.x - eL.x, eR.y - eL.y);
-        const faceSpanY = (jaw[8] ? jaw[8].y : dbox.y + dbox.height) - Math.min(eL.y, eR.y);
-        const size = Math.max(eyeDist*2.15, faceSpanY*1.28, dbox.width*1.02);
-        const cx = (eL.x + eR.x + nose.x) / 3;
-        const cy = (eL.y + eR.y)*0.25 + mouth.y*0.25 + nose.y*0.5 - size*0.04;
-        return {cx, cy, size, eL, eR, nose, mouth, pts68: lm.positions.map(p => ({x: p.x, y: p.y}))};
-      }
-    }catch(e){
-      console.warn('face detection error, using fallback:', e);
-    }
+// Самое крупное лицо на фото или null
+async function findFace(src){
+  const lmk = await ensureFaceModels();
+  const w = src.width, h = src.height, L = Math.max(w, h), S = Math.min(w, h);
+  let pts = detectIn(lmk, src, w/2, h/2, L*1.05, 0, 1024)
+    || detectIn(lmk, src, w/2, h/2, L*1.8, 0, 1024)         // лицо во весь кадр
+  if(!pts) for(const a of [0.8, -0.8, Math.PI/2, -Math.PI/2, Math.PI]) if((pts = detectIn(lmk, src, w/2, h/2, L*1.3, a, 1024))) break;
+  if(!pts) for(const part of [0.62, 0.36]){                  // лицо мелко в кадре: смотрим фото по частям
+    const side = S * part, nx = Math.ceil((w/side - 1)/0.6) + 1, ny = Math.ceil((h/side - 1)/0.6) + 1;
+    for(let y = 0; y < ny && !pts; y++) for(let x = 0; x < nx && !pts; x++)
+      pts = detectIn(lmk, src, side/2 + (w-side)*(nx > 1 ? x/(nx-1) : .5), side/2 + (h-side)*(ny > 1 ? y/(ny-1) : .5), side, 0, 640);
+    if(pts) break;
+    await tick(0);
   }
-  return fallbackFindFace(src);
+  if(!pts) return null;
+  // уточняем по крупному выровненному кадру: так контур точнее, а наклон головы не мешает
+  for(let i = 0; i < 2; i++){
+    const b = bounds(pts), eL = mid(pts[33], pts[133]), eR = mid(pts[362], pts[263]);
+    const fine = detectIn(lmk, src, (b.x0+b.x1)/2, (b.y0+b.y1)/2, Math.max(b.x1-b.x0, b.y1-b.y0)*1.7, Math.atan2(eR.y-eL.y, eR.x-eL.x), 768);
+    if(!fine) break;
+    pts = fine;
+  }
+  return pts;
+}
+const mid = (a, b) => ({ x: (a.x+b.x)/2, y: (a.y+b.y)/2 });
+function bounds(pts){
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for(const p of pts){ x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  return { x0, y0, x1, y1 };
 }
 
 /* ================= WebGL Mesh & Tight Face-Only 68-Point UV Unwrap ================= */
@@ -1130,80 +1100,6 @@ function buildMesh(){
 
 const smooth = (e0,e1,x) => { const t = Math.min(1, Math.max(0, (x-e0)/(e1-e0))); return t*t*(3-2*t); };
 
-function buildCanonicalUVTemplate(){
-  const pts = new Array(68);
-  const jawEdge = [
-    [-1.00,-0.46],[-1.00,-0.18],[-1.00, 0.12],[-1.00, 0.44],[-1.00, 0.78],
-    [-0.86, 1.00],[-0.58, 1.00],[-0.29, 1.00],[ 0.00, 1.00],
-    [ 0.29, 1.00],[ 0.58, 1.00],[ 0.86, 1.00],
-    [ 1.00, 0.78],[ 1.00, 0.44],[ 1.00, 0.12],[ 1.00,-0.18],[ 1.00,-0.46]
-  ];
-  for(let i = 0; i <= 16; i++) pts[i] = jawEdge[i];
-  const lb = [[-0.84,-0.62],[-0.68,-0.72],[-0.49,-0.76],[-0.30,-0.72],[-0.14,-0.64]];
-  for(let i = 0; i < 5; i++) pts[17 + i] = lb[i];
-  const rb = [[0.14,-0.64],[0.30,-0.72],[0.49,-0.76],[0.68,-0.72],[0.84,-0.62]];
-  for(let i = 0; i < 5; i++) pts[22 + i] = rb[i];
-  pts[27] = [0.0,-0.42]; pts[28] = [0.0,-0.22]; pts[29] = [0.0,-0.02]; pts[30] = [0.0,0.16];
-  pts[31] = [-0.26,0.24]; pts[32] = [-0.12,0.28]; pts[33] = [0.0,0.30]; pts[34] = [0.12,0.28]; pts[35] = [0.26,0.24];
-  const le = [[-0.68,-0.38],[-0.57,-0.47],[-0.41,-0.47],[-0.29,-0.38],[-0.41,-0.30],[-0.57,-0.30]];
-  for(let i = 0; i < 6; i++) pts[36 + i] = le[i];
-  const re = [[0.29,-0.38],[0.41,-0.47],[0.57,-0.47],[0.68,-0.38],[0.57,-0.30],[0.41,-0.30]];
-  for(let i = 0; i < 6; i++) pts[42 + i] = re[i];
-  const ol = [
-    [-0.42,0.56],[-0.26,0.44],[-0.10,0.42],[0.00,0.45],[0.10,0.42],[0.26,0.44],
-    [ 0.42,0.56],[ 0.26,0.72],[ 0.10,0.77],[0.00,0.79],[-0.10,0.77],[-0.26,0.72]
-  ];
-  for(let i = 0; i < 12; i++) pts[48 + i] = ol[i];
-  const il = [
-    [-0.32,0.56],[-0.13,0.51],[0.00,0.52],[0.13,0.51],
-    [ 0.32,0.56],[ 0.13,0.63],[0.00,0.65],[-0.13,0.63]
-  ];
-  for(let i = 0; i < 8; i++) pts[60 + i] = il[i];
-  return pts;
-}
-
-const CANON_68 = buildCanonicalUVTemplate();
-
-function syntheticPts68(det){
-  const eyeDist = Math.max(20, Math.hypot(det.eR.x - det.eL.x, det.eR.y - det.eL.y));
-  const rx = eyeDist * 1.12, ry = eyeDist * 1.42;
-  return CANON_68.map(([u, v]) => ({ x: det.cx + u * rx, y: det.cy + v * ry }));
-}
-
-function delaunay2D(pts){
-  const n = pts.length;
-  const all = pts.concat([[-10, -10], [10, -10], [0, 10]]);
-  let tris = [[n, n+1, n+2]];
-  function circum(a, b, c){
-    const ax = all[a][0], ay = all[a][1], bx = all[b][0], by = all[b][1], cx = all[c][0], cy = all[c][1];
-    const d = 2 * (ax*(by - cy) + bx*(cy - ay) + cx*(ay - by));
-    if(Math.abs(d) < 1e-12) return null;
-    const a2 = ax*ax + ay*ay, b2 = bx*bx + by*by, c2 = cx*cx + cy*cy;
-    const ux = (a2*(by - cy) + b2*(cy - ay) + c2*(ay - by)) / d;
-    const uy = (a2*(cx - bx) + b2*(ax - cx) + c2*(bx - ax)) / d;
-    return {x: ux, y: uy, r2: (ax - ux)*(ax - ux) + (ay - uy)*(ay - uy)};
-  }
-  for(let p = 0; p < n; p++){
-    const px = all[p][0], py = all[p][1];
-    const bad = [], poly = new Map();
-    for(let i = 0; i < tris.length; i++){
-      const tr = tris[i];
-      const cc = circum(tr[0], tr[1], tr[2]);
-      if(!cc || (px - cc.x)*(px - cc.x) + (py - cc.y)*(py - cc.y) <= cc.r2){
-        bad.push(i);
-        for(const [e0, e1] of [[tr[0],tr[1]],[tr[1],tr[2]],[tr[2],tr[0]]]){
-          const key = e0 < e1 ? `${e0}_${e1}` : `${e1}_${e0}`;
-          if(poly.has(key)) poly.delete(key); else poly.set(key, [e0, e1]);
-        }
-      }
-    }
-    const badSet = new Set(bad);
-    tris = tris.filter((_, idx) => !badSet.has(idx));
-    for(const [e0, e1] of poly.values()) tris.push([e0, e1, p]);
-  }
-  return tris.filter(tr => tr[0] < n && tr[1] < n && tr[2] < n);
-}
-
 function barycentric(px, py, a, b, c){
   const v0x = b[0] - a[0], v0y = b[1] - a[1], v1x = c[0] - a[0], v1y = c[1] - a[1];
   const v2x = px - a[0], v2y = py - a[1], den = v0x * v1y - v1x * v0y;
@@ -1212,70 +1108,115 @@ function barycentric(px, py, a, b, c){
   return [1 - v - w, v, w];
 }
 
-function buildUVUnwrapMesh(det, imgW, imgH){
-  const src68 = (det.pts68 && det.pts68.length === 68) ? det.pts68 : syntheticPts68(det);
-  const dxE = det.eR.x - det.eL.x, dyE = det.eR.y - det.eL.y;
-  const eyeDist = Math.max(20, Math.hypot(dxE, dyE));
-  const ang = Math.atan2(dyE, dxE);
-  const upX = Math.sin(ang), upY = -Math.cos(ang);
-  const browMidY = (src68[19].y + src68[24].y) * 0.5;
-  const foreheadH = Math.max(eyeDist * 0.28, Math.abs(src68[33].y - browMidY) * 0.42);
-  const clampUV = (x, y) => [Math.max(0, Math.min(imgW, x)) / imgW, Math.max(0, Math.min(imgH, y)) / imgH];
+/* Развёртка: где каждая из 468 точек лица лежит в квадрате -1..1. Контур лица идёт ровно по сторонам квадрата,
+   глаза, нос и рот посередине, лоб, щёки и подбородок тянутся к углам. Сетка посчитана заранее по объёмной модели лица, складок в ней нет. */
+const b64 = (t, A) => new A(Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer);
+const FLAT = Float32Array.from(b64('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', Int16Array), v => v / 30000);
+const TRIS = b64('rQCbAIUA9gAhAAcAfgGOAWoBBwHSAfkANAGfAUQBTgBfAL8AZAGFAQgBfwAiAKIAcAEIAYUBiwCiACIACwEAAC4BJQBIAAAACwAuAQAACwAAAEgAXQHDAV4BeAB5AOcAxAFeAcMB6ADnAHkACwEuAQ0BJQAnAEgALwENAS4BSQBIACcAZQFXAV4BgAB5AHIAFQFeAVcBLwByAHkAXgHEAWUBeQCAAOgAxQFlAcQB6QDoAIAAKwFNASkBRQBDAGgATAEpAU0BZwBoAEMArwCYAIwBrwCrAJgAeQGMAZgAlACYAKsAfQGAAX4BmgCbAJ0AjgF+AYABrQCdAJsAGAFbAUoBMgBlAHYAXAFKAVsBdwB2AGUADQEvAQ4BJwAoAEkAMAEOAS8BSgBJACgACQBQAZcACQCXAGsAUQGXAFABbABrAJcAWAEWAWgBcwCDADAAFwFoARYBMQAwAIMABgGvAaIBIADCANMAqAGiAa8BzADTAMIAMAGYAQ4BSgAoALgAmQEOAZgBuQC4ACgAEAE2AZcBKgC3AFAAnwGXATYBvwBQALcAQgEOAZoBXAC6ACgAmQGaAQ4BuQAoALoAWwHBAVwBdgB3AOUAwgFcAcEB5gDlAHcAsgGwAa4B1gDSANQApgGuAbABygDUANIAOQE6ARIAUwASAFQAEQASADoBEQBUABIAMwF3ATIBTQBMAJIAIwEyAXcBPQCSAEwAAwGDAQQBHQAeAKAAhAEEAYMBoQCgAB4AHgGeAYABOACdAL4AjgGAAZ4BrQC+AJ0AogGoAZYBwgC2AMwATwGWAagBagDMALYAbwGgAWwBigCHAMAAsgFsAaAB1gDAAIcAhwGnAUcBpQBiAMsAZgFHAacBgQDLAGIAKgEtARwBRAA2AEcA+wAcAS0BFQBHADYABAATAQUABAAFAC0AGQEFABMBMwAtAAUA/gB1Af0AGAAXAJAAdgH9AHUBkQCQABcAQAFBATMBWgBNAFsAdwEzAUEBkgBbAE0AGAGpAZsBMgC7AM0AqwGbAakBzwDNALsApQE5AcgAyQDIAFMAEgDIADkBEgBTAMgATwFBAZYBagC2AFsAlQGWAUEBtQBbALYAlQFBAZQBtQC0AFsAQAGUAUEBWgBbALQAEQA6ARAAEQAQAFQAOwEQADoBVQBUABAAqQEKAaoBzQDOACQApwGqAQoBywAkAM4AcQGMAZABjACwAKsAeQGQAYwBlACrALAAhwENAUIBpQBcACcADgFCAQ0BKAAnAFwAoQHRAZ0BwQC9APUA0AGdAdEB9AD1AL0AAQECAYIBGwCfABwAgQGCAQIBngAcAJ8ABAGEAdMBHgD3AKEA0gHTAYQB9gChAPcA+ADIAaMBAwDEAOwAjwGjAcgBrgDsAMQATQEqAUwBaABnAEQAHAFMASoBNgBEAGcAHQEIAKEBNwDBAAgAqAChAQgAqAAIAMEAVAEFAVoBbwB1AB8AwAFaAQUB5AAfAHUAHQGhAbkBNwDdAMEAnQG5AaEBvQDBAN0ARwHMAUYBYgBhAPAASAFGAcwBYwDwAGEAFQFjAUkBLwBkAH4AcwFJAWMBjgB+AGQANQGIAbYBTwDaAKYAtwG2AYgB2wCmANoAfQF+AQABmgAaAJsAVQEAAX4BcACbABoAaAEXAaQBgwDGADEArQGkARcB0QAxAMYAbQFsAXsBiACWAIcAigF7AWwBqQCHAJYAYwEVAbUBfgDZAC8AVwG1ARUBcgAvANkAuwG8ARoB3wA0AOAAGwEaAbwBNQDgADQAGQETAWsBMwCGAC0AuAFrARMB3AAtAIYArwEGAYsB0wCqACAAcQGLAQYBjAAgAKoAUQErAVIBbABtAEUAKQFSASsBQwBFAG0ATwERAUEBagBbACsAdwFBAREBkgArAFsAXAHCAV0BdwB4AOYAwwFdAcIB5wDmAHgA0wFnAVYB9wBxAIIAvgFWAWcB4gCCAHEAGgEbAU4BNABpADUAJQFOARsBPwA1AGkA+gDKAc4BFADyAO4AzQHOAcoB8QDuAPIAFAFhASwBLgBGAHwAfwEsAWEBnAB8AEYARQEkAUQBYABfAD4ANAFEASQBTgA+AF8AGwEUASUBNQA/AC4ALAElARQBRgAuAD8AvwEIAVkB4wB0ACIAdAFZAQgBjwAiAHQAYAFZAVoBewB1AHQAVAFaAVkBbwB0AHUAAQATABIBAQAsABMAYgESARMAfQATACwA+AAZAcgBAwDsADMAawHIARkBhgAzAOwAqQGqAasBzQDPAM4AtAGrAaoB2ADOAM8AfAF9AfwAmQAWAJoAAAH8AH0BGgCaABYAhwGJAQ0BpQAnAKcACwENAYkBJQCnACcAxwCsAcgAxwDIANAApQHIAKwByQDQAMgASgFJAQoBZQAkAGQAcwEKAUkBjgBkACQApgGwAREBygArANQAHwERAbABOQDUACsAIgH6AEgBPABjABQAzgFIAfoA8gAUAGMAAgEeAYEBHACeADgAgAGBAR4BnQA4AJ4AVgG+AWEBcQB8AOIACQFhAb4BIwDiAHwAAQGCAQMBGwAdAJ8AgwEDAYIBoACfAB0ArgGmAa8B0gDTAMoAqAGvAaYBzADKANMAvQFWARQB4QAuAHEAYQEUAVYBfABxAC4AqAGmAU8BzABqAMoAEQFPAaYBKwDKAGoAMgEkATMBTABNAD4ARQEzASQBYAA+AE0AbgG/AWABiQB7AOMAWQFgAb8BdADjAHsALgEMAS8BSABJACYADwEvAQwBKQAmAEkAcwFmAQoBjgAkAIEApwEKAWYBywCBACQARwEmAcwBYgDwAEAAxwHMASYB6wBAAPAAJgFLARYBQAAwAGYAFwEWAUsBMQBmADAALwEPATABSQBKACkAEAEwAQ8BKgApAEoAqwG0AbIBzwDWANgAsAGyAbQB1ADYANYAMAEQAZgBSgC4ACoAlwGYARABtwAqALgAigGuAYsBqQCqANIArwGLAa4B0wDSAKoAiwFxAXoBqgCVAIwAkAF6AXEBsACMAJUAKAFOASsBQgBFAGkATQErAU4BaABpAEUAoQGoAF8BwQB6AKgABgBfAagABgCoAHoAGAGbAWABMgB7ALsAeAFgAZsBkwC7AHsAPwFAAUUBWQBgAFoAMwFFAUABTQBaAGAAHQEnAVABNwBrAEEAKAFQAScBQgBBAGsAlAFAAZMBtACzAFoAPwGTAUABWQBaALMASgFcAUkBZQBkAHcAXQFJAVwBeAB3AGQATgElAU0BaQBoAD8AKgFNASUBRAA/AGgAQwHGAW4BXQCJAOoAvwFuAcYB4wDqAIkAEAA7AQ8AEAAPAFUAPAEPADsBVgBVAA8ArQEXAWYB0QCBADEASwFmARcBZgAxAIEADwA8AQ4ADwAOAFYAPQEOADwBVwBWAA4ACAAdAQkACAAJADcAUAEJAB0BawA3AAkASQFdARUBZAAvAHgAXgEVAV0BeQB4AC8A/AD9AHwBFgCZABcAdgF8Af0AkQAXAJkAkgGTAT4BsgBYALMAPwE+AZMBWQCzAFgAXwEGAKMBegDEAAYAxQCjAQYAxQAGAMQARAE+AUUBXwBgAFgAPwFFAT4BWQBYAGAAjQFvAW0BrACIAIoAbAFtAW8BhwCKAIgAIAGzAY0BOgCsANcAbwGNAbMBigDXAKwAtgG3AVgB2gBzANsAFgFYAbcBMADbAHMADwE3ARABKQAqAFEANgEQATcBUABRACoABQAZAcMABQDDADMA+ADDABkBAwAzAMMAEQEfAXcBKwCSADkAIwF3AR8BPQA5AJIAjAGsAa8AqwCvANAAxwCvAKwBxwDQAK8ADAE4AQ8BJgApAFIANwEPATgBUQBSACkAvAG9ARsB4AA1AOEAFAEbAb0BLgDhADUA/gBTAXUBGACQAG4AhgF1AVMBowBuAJAAJwEaASgBQQBCADQATgEoARoBaQA0AEIAWgHAAVsBdQB2AOQAwQFbAcAB5QDkAHYAxgFkAb8B6gDjAH8ACAG/AWQBIgB/AOMAUAEoAVEBawBsAEIAKwFRASgBRQBCAGwAlwBRAQoAlwAKAGwAUgEKAFEBbQBsAAoAFgG3ASYBMABAANsAxwEmAbcB6wDbAEAAlwGfASQBtwA+AL8ANAEkAZ8BTgC/AD4AZgFzAa0BgQDRAI4AYwGtAXMBfgCOANEAWQF0AVQBdABvAI8ACQFUAXQBIwCPAG8AhAGGAdIBoQD2AKMA+QDSAYYBBwCjAPYAYAFaARgBewAyAHUAWwEYAVoBdgB1ADIAJwG6ARoBQQA0AN4AuwEaAboB3wDeADQAEwBeAGIBEwB9AF4AcgFiAV4AjQBeAH0AJwEdAboBQQDeADcAuQG6AR0B3QA3AN4AowHFAPgAxAADAMUAwwD4AMUAwwDFAAMAZwEHAf8AggAZACEA+QD/AAcBBwAhABkAEwESAbgBLQDcACwAyQG4ARIB7QAsANwALAF/AS0BRgBHAJwAcAEtAX8BiwCcAEcAoQFfAdEBwQD1AHoAnAHRAV8BvAB6APUA0gEHAdMB9gD3ACEAZwHTAQcBggAhAPcAhQH7AHABogCLABUALQFwAfsARwAVAIsAdgGCAXwBkQCZAJ8AgQF8AYIBngCfAJkAewGKAXoBlgCVAKkAiwF6AYoBqgCpAJUAXwGjAZwBegC8AMQAjwGcAaMBrgDEALwAqgFCAbQBzgDYAFwAmgG0AUIBugBcANgAgwF1AYQBoAChAJAAhgGEAXUBowCQAKEAiQFGAaQApwCkAGEAAgCkAEYBAgBhAKQAYgFyAc0BfQDxAI0AzgHNAXIB8gCNAPEAAAALAaQAAACkACUAiQGkAAsBpwAlAKQACwAMAC4BCwBIAAwADAEuAQwAJgAMAEgAggF2AYMBnwCgAJEAdQGDAXYBkACRAKAADAANAAwBDAAmAA0AOAEMAQ0AUgANACYAJQEsASoBPwBEAEYALQEqASwBRwBGAEQAVAEJAQUBbwAfACMAvgEFAQkB4gAjAB8AfAGBAX0BmQCaAJ4AgAF9AYEBnQCeAJoAGAFKAakBMgDNAGUACgGpAUoBJABlAM0ApwGHAaoBywDOAKUAQgGqAYcBXAClAM4ArQFjAaQB0QDGAH4AtQGkAWMB2QB+AMYAhwFHAYkBpQCnAGIARgGJAUcBYQBiAKcAyQG2AbgB7QDcANoAWAG4AbYBcwDaANwAfgFqAVUBmwBwAIUAzwFVAWoB8wCFAHAAyQHNAcsB7QDvAPEAygHLAc0B7gDxAO8AsgGuAWwB1gCHANIAigFsAa4BqQDSAIcAngHPAY4BvgCtAPMAagGOAc8BhQDzAK0ABgGsAXEBIACMANAAjAFxAawBqwDQAIwAyQESAc0B7QDxACwAYgHNARIBfQAsAPEAPAGTAT0BVgBXALMAkgE9AZMBsgCzAFcAOwGUATwBVQBWALQAkwE8AZQBswC0AFYAOgGVATsBVABVALUAlAE7AZUBtAC1AFUAOQGWAToBUwBUALYAlQE6AZYBtQC2AFQAogGWAaUBwgDJALYAOQGlAZYBUwC2AMkAbgGRAUMBiQBdALEAaQFDAZEBhACxAF0AmAGXATIBuABMALcAJAEyAZcBPgC3AEwAmAEyAZkBuAC5AEwAIwGZATIBPQBMALkAmgGZAR8BugA5ALkAIwEfAZkBPQC5ADkAtAGaAbAB2ADUALoAHwGwAZoBOQC6ANQAsgGgAasB1gDPAMAAmwGrAaABuwDAAM8ACAFwAXQBIgCPAIsAfwF0AXABnACLAI8AyQHLAbYB7QDaAO8ANQG2AcsBTwDvANoAYAF4AW4BewCJAJMAkQFuAXgBsQCTAIkABAABABMBBAAtAAEAEgETAQEALAABAC0ArAEGAaUB0ADJACAAogGlAQYBwgAgAMkARwFmASYBYgBAAIEASwEmAWYBZgCBAEAAbwGzAaABigDAANcAsQGgAbMB1QDXAMAAxwG3ASEB6wA7ANsAiAEhAbcBpgDbADsASAHOAUYBYwBhAPIAcgFGAc4BjQDyAGEARgFyAQIAYQACAI0AXgACAHIBXgCNAAIAzAHHATEB8ABLAOsAIQExAccBOwDrAEsAwAFTAcEB5ADlAG4A/gDBAVMBGABuAOUABQG+Af8AHwAZAOIAZwH/AL4BggDiABkAwQH+AMIB5QDmABgA/QDCAf4AFwAYAOYAwgH9AMMB5gDnABcA/ADDAf0AFgAXAOcAwwH8AMQB5wDoABYAAAHEAfwAGgAWAOgAAAFVAcQBGgDoAHAAxQHEAVUB6QBwAOgAnQHQAZ4BvQC+APQAzwGeAdAB8wD0AL4AuQGdAR4B3QA4AL0AngEeAZ0BvgC9ADgAuQEeAboB3QDeADgAAgG6AR4BHAA4AN4AugECAbsB3gDfABwAAQG7AQIBGwAcAN8AvAG7AQMB4AAdAN8AAQEDAbsBGwDfAB0AAwEEAbwBHQDgAB4AvQG8AQQB4QAeAOAABAHTAb0BHgDhAPcAVgG9AdMBcQD3AOEA+gA1AcoBFADuAE8AywHKATUB7wBPAO4AIgExAYgBPACmAEsAIQGIATEBOwBLAKYAzAExAUgB8ABjAEsAIgFIATEBPABLAGMAeAGxAZEBkwCxANUAswGRAbEB1wDVALEA+gAiATUBFABPADwAiAE1ASIBpgA8AE8AmwGgAXgBuwCTAMAAsQF4AaAB1QDAAJMAVQHPAcUBcADpAPMA0AHFAc8B9ADzAOkAxQHQAWUB6QCAAPQA0QFlAdAB9QD0AIAAnAFXAdEBvAD1AHIAZQHRAVcBgAByAPUAtQFXAY8B2QCuAHIAnAGPAVcBvAByAK4AawG4AWgBhgCDANwAWAFoAbgBcwDcAIMAyAGkAY8B7ACuAMYAtQGPAaQB2QDGAK4AyAFrAaQB7ADGAIYAaAGkAWsBgwCGAMYAaQGRASABhAA6ALEAswEgAZEB1wCxADoAYQEJAX8BfACcACMAdAF/AQkBjwAjAJwA/wD5AFMBGQBuAAcAhgFTAfkAowAHAG4ABQH/AMABHwDkABkAUwHAAf8AbgAZAOQADgA9AQ0ADgANAFcAOAENAD0BUgBXAA0APQGSATgBVwBSALIANwE4AZIBUQCyAFIAkgE+ATcBsgBRAFgANgE3AT4BUABYAFEAPgFEATYBWABQAF8AnwE2AUQBvwBfAFAA', Uint16Array);
 
-  const dstPts = CANON_68.slice();
-  const srcUVs = src68.map(p => clampUV(p.x, p.y));
-  const tightCorners = [
-    [[-1.00,-1.00], [src68[0].x  + upX*foreheadH*1.15, src68[0].y  + upY*foreheadH*1.15]],
-    [[-0.50,-1.00], [src68[18].x + upX*foreheadH*0.95, src68[18].y + upY*foreheadH*0.95]],
-    [[ 0.00,-1.00], [(src68[21].x+src68[22].x)*0.5 + upX*foreheadH*0.95, (src68[21].y+src68[22].y)*0.5 + upY*foreheadH*0.95]],
-    [[ 0.50,-1.00], [src68[25].x + upX*foreheadH*0.95, src68[25].y + upY*foreheadH*0.95]],
-    [[ 1.00,-1.00], [src68[16].x + upX*foreheadH*1.15, src68[16].y + upY*foreheadH*1.15]],
-    [[-1.00, 1.00], [(src68[4].x+src68[5].x)*0.5, (src68[4].y+src68[5].y)*0.5]],
-    [[ 1.00, 1.00], [(src68[11].x+src68[12].x)*0.5, (src68[11].y+src68[12].y)*0.5]],
-  ];
-  for(const [dst, src] of tightCorners){ dstPts.push(dst); srcUVs.push(clampUV(src[0], src[1])); }
+// вырезает из фото только область лица, чтобы и мелкое лицо было резким
+function cropFace(src, pts){
+  const b = bounds(pts), m = Math.max(b.x1-b.x0, b.y1-b.y0) * 0.04, x = b.x0 - m, y = b.y0 - m, w = b.x1 - b.x0 + 2*m, h = b.y1 - b.y0 + 2*m;
+  const k = Math.min(1440 / Math.max(w, h), 2), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w*k)); c.height = Math.max(1, Math.round(h*k));
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.scale(c.width/w, c.height/h); g.drawImage(src, -x, -y);
+  return { canvas: c, pts: pts.map(p => ({ x: (p.x-x)/w, y: (p.y-y)/h })),
+    lo: { x: Math.max(0, -x/w), y: Math.max(0, -y/h) }, hi: { x: Math.min(1, (src.width-x)/w), y: Math.min(1, (src.height-y)/h) } };
+}
 
-  const preTris = delaunay2D(dstPts).map(tr => ({
-    i0: tr[0], i1: tr[1], i2: tr[2],
-    a: dstPts[tr[0]], b: dstPts[tr[1]], c: dstPts[tr[2]],
-    minX: Math.min(dstPts[tr[0]][0], dstPts[tr[1]][0], dstPts[tr[2]][0]) - 0.002,
-    maxX: Math.max(dstPts[tr[0]][0], dstPts[tr[1]][0], dstPts[tr[2]][0]) + 0.002,
-    minY: Math.min(dstPts[tr[0]][1], dstPts[tr[1]][1], dstPts[tr[2]][1]) - 0.002,
-    maxY: Math.max(dstPts[tr[0]][1], dstPts[tr[1]][1], dstPts[tr[2]][1]) + 0.002,
-  }));
-
+function buildUVUnwrapMesh(face){
+  const src = face.pts;
   base = new Float32Array(NV * NV * 2);
   uvs = new Float32Array(NV * NV * 2);
   pos = new Float32Array(NV * NV * 2);
   box = {cx: 0, cy: 0, h: 1.0};
-
-  for(let y = 0; y < NV; y++){
-    const v = (y / N) * 2 - 1;
-    for(let x = 0; x < NV; x++){
-      const u = (x / N) * 2 - 1;
-      const idx = (y * NV + x) * 2;
-      base[idx] = u; base[idx+1] = v; pos[idx] = u; pos[idx+1] = v;
-      let found = false;
-      for(let t = 0; t < preTris.length; t++){
-        const tr = preTris[t];
-        if(u < tr.minX || u > tr.maxX || v < tr.minY || v > tr.maxY) continue;
-        const bc = barycentric(u, v, tr.a, tr.b, tr.c);
-        if(bc && bc[0] >= -0.003 && bc[1] >= -0.003 && bc[2] >= -0.003){
-          const uv0 = srcUVs[tr.i0], uv1 = srcUVs[tr.i1], uv2 = srcUVs[tr.i2];
-          uvs[idx] = Math.max(0, Math.min(1, bc[0]*uv0[0] + bc[1]*uv1[0] + bc[2]*uv2[0]));
-          uvs[idx+1] = Math.max(0, Math.min(1, bc[0]*uv0[1] + bc[1]*uv1[1] + bc[2]*uv2[1]));
-          found = true; break;
-        }
+  for(let y = 0; y < NV; y++) for(let x = 0; x < NV; x++){
+    const i = (y * NV + x) * 2;
+    base[i] = pos[i] = x / N * 2 - 1; base[i+1] = pos[i+1] = y / N * 2 - 1;
+  }
+  const P = i => [FLAT[i*2], FLAT[i*2+1]], cell = v => (v + 1) / 2 * N;
+  for(let t = 0; t < TRIS.length; t += 3){
+    const ids = [TRIS[t], TRIS[t+1], TRIS[t+2]], [a, b, c] = ids.map(P), [A, B, C] = ids.map(i => src[i]);
+    const xs = [a[0], b[0], c[0]].map(cell), ys = [a[1], b[1], c[1]].map(cell);
+    for(let y = Math.max(0, Math.ceil(Math.min(...ys) - .01)); y <= Math.min(N, Math.max(...ys) + .01); y++)
+      for(let x = Math.max(0, Math.ceil(Math.min(...xs) - .01)); x <= Math.min(N, Math.max(...xs) + .01); x++){
+        const i = (y * NV + x) * 2, w = barycentric(base[i], base[i+1], a, b, c);
+        if(!w || Math.min(...w) < -0.01) continue;
+        uvs[i] = w[0]*A.x + w[1]*B.x + w[2]*C.x; uvs[i+1] = w[0]*A.y + w[1]*B.y + w[2]*C.y;
       }
-      if(!found){
-        const p = u < 0 ? src68[0] : src68[16];
-        const fb = clampUV(p.x, p.y);
-        uvs[idx] = fb[0]; uvs[idx+1] = fb[1];
-      }
+  }
+  fillTurned(face);
+  trimEdges(face);
+  // сглаживаем изломы между треугольниками, края не трогаем
+  for(let k = 0; k < 3; k++){
+    const o = uvs.slice(), R = NV * 2;
+    for(let y = 1; y < N; y++) for(let x = 1; x < N; x++) for(let d = 0; d < 2; d++){
+      const i = (y * NV + x) * 2 + d;
+      uvs[i] = o[i] * .5 + (o[i-2] + o[i+2] + o[i-R] + o[i+R]) * .125;
     }
   }
-  marks = { eL: [-0.49,-0.38], eR: [0.49,-0.38], nose: [0.0,0.16], mouth: [0.0,0.58] };
+  for(let i = 0; i < uvs.length; i += 2){
+    uvs[i] = Math.max(face.lo.x, Math.min(face.hi.x, uvs[i])); uvs[i+1] = Math.max(face.lo.y, Math.min(face.hi.y, uvs[i+1]));
+  }
+  const at = (...ids) => [ids.reduce((v, i) => v + FLAT[i*2], 0) / ids.length, ids.reduce((v, i) => v + FLAT[i*2+1], 0) / ids.length];
+  marks = { eL: at(33, 133, 159, 145), eR: at(263, 362, 386, 374), nose: at(4), mouth: at(61, 291, 0, 17) };
 }
+
+// Голова сильно повёрнута: дальней щеки на фото не видно, вместо фона берём отражение ближней
+function fillTurned(face){
+  const p = face.pts, k = face.canvas.width / face.canvas.height, X = i => p[i].x * k;
+  const ux = X(454) - X(234), uy = p[454].y - p[234].y, len = Math.hypot(ux, uy) || 1;
+  const along = i => ((X(i) - X(234)) * ux + (p[i].y - p[234].y) * uy) / len / len; // 0 у левого края лица, 1 у правого
+  const c = (along(4) + along(168) + along(152)) / 3, left = c < 0.33, right = c > 0.67;
+  if(!left && !right) return;
+  for(let y = 0; y < NV; y++) for(let x = 0; x < N / 2; x++){
+    const a = (y * NV + x) * 2, b = (y * NV + N - x) * 2, to = left ? a : b, from = left ? b : a;
+    uvs[to] = uvs[from]; uvs[to+1] = uvs[from+1];
+  }
+}
+
+// Идём от середины лица к краям квадрата и смотрим, где кожа кончилась (волосы, фон): дальше не берём, тянем то, что до этого места
+function trimEdges(face){
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d', {willReadFrequently:true}); g.imageSmoothingQuality = 'high'; g.drawImage(face.canvas, 0, 0, S, S);
+  const d = g.getImageData(0, 0, S, S).data, o = uvs.slice();
+  const uvAt = (u, v) => {
+    const fx = (u + 1) / 2 * N, fy = (v + 1) / 2 * N, x = Math.min(N - 1, Math.max(0, fx | 0)), y = Math.min(N - 1, Math.max(0, fy | 0)), a = fx - x, b = fy - y, i = (y * NV + x) * 2, R = NV * 2;
+    return [0, 1].map(k => (o[i+k]*(1-a) + o[i+2+k]*a)*(1-b) + (o[i+R+k]*(1-a) + o[i+R+2+k]*a)*b);
+  };
+  const color = (u, v) => {
+    const q = uvAt(u, v), x = Math.round(q[0]*S - .5), y = Math.round(q[1]*S - .5);
+    if(q[0] < face.lo.x || q[1] < face.lo.y || q[0] > face.hi.x || q[1] > face.hi.y) return null; // за краем фото
+    const i = (Math.min(S-1, Math.max(0, y))*S + Math.min(S-1, Math.max(0, x)))*4, r = d[i], gr = d[i+1], b = d[i+2], sum = r + gr + b + 30;
+    return [Math.log(r*.3 + gr*.59 + b*.11 + 14), (r+10)/sum, (gr+10)/sum];
+  };
+  const far = (a, b) => Math.abs(a[0]-b[0])/.75 + (Math.abs(a[1]-b[1]) + Math.abs(a[2]-b[2]))/.13;
+  const skin = [[-.6,.08],[.6,.08],[-.38,-.02],[.38,-.02],[0,-.38],[0,-.6]].map(p => color(...p)).filter(Boolean);
+  const M = 4 * N, cut = new Float32Array(M);
+  const edge = i => { const s = i / N | 0, t = (i % N) / N * 2 - 1; return [[t,-1],[1,t],[-t,1],[-1,-t]][s]; };
+  for(let i = 0; i < M; i++){
+    const [u, v] = edge(i), max = v > .55 ? .15 : v < -.95 ? .22 : .3; // внизу может быть борода, её оставляем
+    let near = null, bad = 0; cut[i] = .1;
+    for(let m = v < -.95 ? .8 : .74; m <= 1.001; m += .02){
+      const q = color(u*m, v*m), ok = q && (skin.some(s => far(q, s) < 1) || (near && far(q, near) < .45));
+      if(ok){ bad = 0; near = near ? near.map((n, k) => n*.7 + q[k]*.3) : q; }
+      else if(++bad === 2){ cut[i] = Math.min(max, Math.max(.1, 1 - m + .07)); break; }
+    }
+  }
+  const ring = (a, f) => a.map((_, i) => f(k => a[(i + k + M) % M]));
+  let k = ring(cut, at => { let m = 0; for(let j = -6; j <= 6; j++) m = Math.max(m, at(j)); return m; });
+  for(let n = 0; n < 2; n++) k = ring(k, at => { let s = 0; for(let j = -4; j <= 4; j++) s += at(j); return s / 9; });
+  for(let y = 0; y < NV; y++) for(let x = 0; x < NV; x++){
+    const i = (y * NV + x) * 2, u = base[i], v = base[i+1], m = Math.max(Math.abs(u), Math.abs(v));
+    if(m < .01) continue;
+    const a = u / m, b = v / m; // какая точка края лежит на этом луче
+    const e = b <= -.9999 ? (a+1)/2*N : a >= .9999 ? N + (b+1)/2*N : b >= .9999 ? 2*N + (1-a)/2*N : 3*N + (1-b)/2*N;
+    const e0 = Math.floor(e), f = e - e0, kk = k[e0 % M]*(1-f) + k[(e0+1) % M]*f, z = 1 - kk*m*m, q = uvAt(u*z, v*z);
+    uvs[i] = q[0]; uvs[i+1] = q[1];
+  }
+}
+
 
 const OPS = {
   bulge(q,cx,cy,rad,a){ const dx=q[0]-cx,dy=q[1]-cy,r=Math.hypot(dx,dy)/rad; if(r>=1)return q; const s=1+a*(1-r*r)**2; return [cx+dx*s,cy+dy*s]; },
@@ -1321,6 +1262,20 @@ function deform(ops, out){
     const edge = 1 - Math.max(Math.abs(bx), Math.abs(by)), w = smooth(0, .28, edge);
     out[v] = box.cx + (bx + (q[0]-bx)*w)*box.h;
     out[v+1] = box.cy + (by + (q[1]-by)*w)*box.h;
+  }
+}
+
+// если сетка где-то сложилась или сжалась в нитку, мнём слабее
+function unfold(p){
+  const R = NV * 2, cell = (2 / N) ** 2;
+  for(let n = 0; n < 12; n++){
+    let min = 1;
+    for(let y = 0; y < N; y++) for(let x = 0; x < N; x++){
+      const i = (y * NV + x) * 2, r = i + 2, d = i + R, q = d + 2;
+      min = Math.min(min, ((p[r]-p[i])*(p[d+1]-p[i+1]) - (p[r+1]-p[i+1])*(p[d]-p[i])) / cell, ((p[q]-p[d])*(p[q+1]-p[r+1]) - (p[q+1]-p[d+1])*(p[q]-p[r])) / cell);
+    }
+    if(min > 0.16) return;
+    for(let i = 0; i < p.length; i++) p[i] = base[i] + (p[i] - base[i]) * 0.88;
   }
 }
 
@@ -1447,7 +1402,7 @@ function generateDeck(){
     const seed = ((Math.random() * 2**32) >>> 0) ^ (i * 2654435761);
     const {ops, traits} = recipe(seed, mouthsShuf[i % mouthsShuf.length], i % 2 === 0);
     const targetPos = new Float32Array(pos.length);
-    deform(ops, targetPos);
+    deform(ops, targetPos); unfold(targetPos);
     const palette = randomAccessiblePalette(prevBg); prevBg = palette.cardBg;
     cards.push({ pos: targetPos, palette, wish: nextWish() });
   }
@@ -1633,14 +1588,21 @@ async function processAndLaunchCard(sourceCanvasOrBlob){
       orig = sourceCanvasOrBlob;
     } else {
       const decoded = await decodeAnyBlob(sourceCanvasOrBlob);
-      orig = toCanvasFast(decoded, 1600);
+      orig = toCanvasFast(decoded, 2400);
     }
     sourceOrig = orig;
-    const det = await detectFaceFast(sourceOrig);
-    W = sourceOrig.width; H = sourceOrig.height;
+    const pts = await findFace(sourceOrig);
+    if(appState !== 'card') return;
+    if(!pts){
+      setAppState('dropzone');
+      showToast('Не нашли лицо. Выбери фото, где его хорошо видно', 4500);
+      return;
+    }
+    const face = cropFace(sourceOrig, pts);
+    W = face.canvas.width; H = face.canvas.height;
     buildMesh();
-    buildUVUnwrapMesh(det, W, H);
-    uploadTexture(sourceOrig);
+    buildUVUnwrapMesh(face);
+    uploadTexture(face.canvas);
     deck = generateDeck();
     scanPill.hidden = true;
     startMorphSequence();
@@ -1648,7 +1610,7 @@ async function processAndLaunchCard(sourceCanvasOrBlob){
     console.error(err);
     scanPill.hidden = true;
     setAppState('dropzone');
-    showToast('Не удалось открыть фото. Попробуй JPG или PNG');
+    showToast(faceModelsReady ? 'Не удалось открыть фото. Попробуй JPG или PNG' : 'Не загрузился поиск лица. Проверь интернет и попробуй ещё раз', 4500);
   }
 }
 
@@ -1757,8 +1719,8 @@ window.addEventListener('resize', ()=>{
 
 /* ================= Boot ================= */
 updateFrameSize();
-// Pre-warm face detection models immediately during the 3s FACE / СУФЛЕ preloader so photo launch is fast!
-setTimeout(()=>{ ensureFaceModels(); }, 100);
+// Файлы для поиска лица качаются, пока идёт заставка
+setTimeout(warmFaceModels, 100);
 giftStart(runPreloader);
 })();
 </script>

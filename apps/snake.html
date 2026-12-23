@@ -203,19 +203,18 @@ canvas#poster{
 .intro{bottom:0;padding:0;justify-content:flex-start}
 .intro-center{margin-top:calc(50vh + var(--logo)*.5);margin-top:calc(50dvh + var(--logo)*.5)}
 @media (orientation:portrait){.intro-center{margin-top:calc(50vh + var(--logo)*.72);margin-top:calc(50dvh + var(--logo)*.72)}}
-/* очки в правом верхнем углу, в одну линию с крестиком; ниже прошлый рекорд */
-.score-hud{top:calc(var(--st) + 16px);left:auto;right:16px;transform:none;text-align:right;line-height:44px}
-.in-site .score-hud{right:74px}
-.score-hud span{display:block}
-#hi{line-height:1;margin-top:-4px;opacity:.3}
+/* очки в левом верхнем углу, под ними прошлый рекорд */
+.score-hud{top:calc(var(--st) + 16px);left:calc(env(safe-area-inset-left,0px) + 16px);transform:none;text-align:left;line-height:1}
+.score-hud span{display:block;margin-top:-.12em}
+#hi{margin-top:.12em;opacity:.3}
 #hi:empty{display:none}
-@media (max-width:760px),(pointer:coarse){.score-hud{top:max(10px,var(--st));right:10px}.in-site .score-hud{right:64px}}
+@media (max-width:680px),(max-aspect-ratio:1/1) and (max-width:900px){.score-hud{top:max(10px,var(--st));left:10px}}
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end14">
-<script src="shared/gift-end.js?v=20261224end14"></script>
-<script src="shared/marquee.js?v=20261224end14"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end17">
+<script src="shared/gift-end.js?v=20261224end17"></script>
+<script src="shared/marquee.js?v=20261224end17"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна

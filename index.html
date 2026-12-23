@@ -222,7 +222,7 @@ body.night .ts-btn.on{background:rgba(255,186,92,.22);color:#ffdfaa;box-shadow:i
 <div class="tip" id="tip">
  <p id="tipText"></p>
  <p class="tip-sub" id="tipSub"></p>
- <button id="tipBtn" type="button"><span id="tipCta"></span><img class="tip-emo" id="tipEmo" alt="" aria-hidden="true"></button>
+ <button id="tipBtn" type="button"><img class="tip-emo" id="tipEmo" alt="" aria-hidden="true"><span id="tipCta"></span></button>
 </div>
 
 <aside class="note" id="note" aria-label="Пожелание от команды Tuman">
@@ -289,7 +289,7 @@ addEventListener('resize',apply);apply();
 // Сначала на экране появляется кот, потом загружается 3D-сцена. Игры здесь не загружаются: каждая лежит
 // отдельной страницей в apps/ и открывается только по клику на конфету.
 (function(){
-var V='?v=20261224gh14',files=['js/three-r170.js','js/model.js','js/env.js','js/candies/pchelka.js','js/scene.js','js/site.js','apps/shared/marquee.js'];
+var V='?v=20261224gh15',files=['js/three-r170.js','js/model.js','js/env.js','js/candies/pchelka.js','js/scene.js','js/site.js','apps/shared/marquee.js'];
 var box=document.getElementById('load'),cat=box.firstElementChild,started=false;
 function start(){
  if(started)return;started=true;

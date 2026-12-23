@@ -390,9 +390,9 @@
 #toast{background:#000;font:500 13px/1.25 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif}
 @media (max-width:520px){.act-btn{padding:0 10px;font-size:14px}}
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
-<script src="shared/gift-end.js?v=20261223end8"></script>
-<script src="shared/marquee.js?v=20261223end8"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end10">
+<script src="shared/gift-end.js?v=20261224end10"></script>
+<script src="shared/marquee.js?v=20261224end10"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -436,7 +436,7 @@ const BRAND_LOGOS = [{"name": "instagram", "src": "data:image/svg+xml;base64,PHN
 // ============================================================
 // 2. EMBEDDED A4 POSTER GENERATOR ENGINE (from generatora4.html)
 // ============================================================
-const W = 1240, H = 1754;
+let W = 1240, H = 1754; // H меняется, когда постер рисуется под карточку
 const BK = '#0a0a0c', WH = '#f6f6f3', PW = '#ffffff';
 const BG_PAL = ['#ff3b1d','#00e676','#ffd400','#2f6bff','#009cff','#ff2fa8','#a62bff','#ff7a00','#14d0ff','#d9ff0a','#009e49','#ff1e9c','#c8ff00','#f6f6f3'];
 const PAL = ['#ff3b1d','#00e676','#ffd400','#009cff','#ff2fa8','#a62bff','#ff7a00','#14d0ff','#d9ff0a','#009e49'];
@@ -642,9 +642,10 @@ function drawMemeImg(item, x, y, w, h, fx, targetCtx) {
   const fxKey = `${fx.bw ? 1 : 0}${fx.thresh ? 1 : 0}${fx.iv ? 1 : 0}`;
   let readyCanvas = item.fxCache.get(fxKey);
   if (!readyCanvas) {
-    const cw = Math.max(16, Math.round(iw)), ch = Math.max(16, Math.round(ih));
+    const up = fx.thresh ? 3 : 1, cw = Math.max(16, Math.round(iw * up)), ch = Math.max(16, Math.round(ih * up)); // порог в тройном размере: край чёткий
     const tc = document.createElement('canvas'); tc.width = cw; tc.height = ch;
     const tctx = tc.getContext('2d');
+    tctx.imageSmoothingQuality = 'high';
     tctx.drawImage(src, 0, 0, cw, ch);
     if (fx.bw || fx.thresh || fx.iv) {
       const imgd = tctx.getImageData(0, 0, cw, ch), d = imgd.data;
@@ -1255,8 +1256,35 @@ function drawMiniTree(c, cx, cy, sz, col) {
 function renderPosterToCanvas(rawInput, seed) {
   const cCanvas = document.createElement('canvas');
   cCanvas.width = W; cCanvas.height = H;
-  const c = cCanvas.getContext('2d');
   const sc = buildSceneForWord(rawInput, seed);
+  cCanvas.scene = { sc, ill: lastIllusIdx };
+  paintPoster(cCanvas.getContext('2d'), sc);
+  return cCanvas;
+}
+
+/* Тот же постер в пропорциях карточки: буквы и зоны растягиваются под неё, цвет фона уходит за края */
+function posterFor(scene, w, h, o) {
+  const u = w / W, H0 = H, ill0 = lastIllusIdx;
+  const top = o && o.top > h * 0.04 ? o.top / u : 0, bot = o && o.bottom > h * 0.04 ? o.bottom / u : 0;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const c = out.getContext('2d');
+  c.imageSmoothingQuality = 'high';
+  c.scale(u, u); c.translate(0, top);
+  H = h / u - top - bot;
+  const fill = c.fillRect.bind(c);
+  c.fillRect = (x, y, fw, fh) => {
+    if (x <= 0 && x + fw >= W - 1 && c.getTransform().b === 0) {
+      const down = y + fh >= H - 1;
+      if (y <= 0) { fh += y + top; y = -top; }
+      if (down) fh = H + bot - y + 1;
+    }
+    fill(x, y, fw, fh);
+  };
+  try { lastIllusIdx = scene.ill; paintPoster(c, scene.sc); } finally { H = H0; lastIllusIdx = ill0; }
+  return out;
+}
+
+function paintPoster(c, sc) {
   const L = sc.layout, dr = sc.decor, ol = sc.ol, bl = sc.bleed;
   const olFor = part => ol && (ol.target === part || ol.target === 'all') ? ol : null;
 
@@ -1805,7 +1833,6 @@ function renderPosterToCanvas(rawInput, seed) {
   if (sc.ill && sc.ill.front) drawIllus(sc.ill, c);
 
   if (MONO) { c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); }
-  return cCanvas;
 }
 
 // ============================================================
@@ -2320,7 +2347,7 @@ btnShare.addEventListener('click', () => {
   if (!currentPosterCanvas) return;
   GiftEnd.open({
     game: 'batonchik',
-    work: { canvas: currentPosterCanvas, bg: '#3748FF', fit: 'inset' },
+    work: { render: (w, h, o) => posterFor(currentPosterCanvas.scene, w, h, o), bg: currentPosterCanvas.scene.sc.ap.bg },
     onAgain: returnToSphere,
     onClose() {}
   });

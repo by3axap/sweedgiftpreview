@@ -553,9 +553,9 @@
 .in-site .close-btn[hidden]{display:none}
 .in-site .close-btn svg{display:none}
 .in-site .close-btn::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
-<script src="shared/gift-end.js?v=20261223end8"></script>
-<script src="shared/marquee.js?v=20261223end8"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end10">
+<script src="shared/gift-end.js?v=20261224end10"></script>
+<script src="shared/marquee.js?v=20261224end10"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -682,7 +682,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     })();
   </script>
 
-  <script src="mask-images.js?v=20261223end8"></script>
+  <script src="mask-images.js?v=20261224end10"></script>
   <script src="vendor/mediapipe/vision_bundle.js"></script>
   <script>
   (() => {
@@ -1133,11 +1133,17 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     }
 
     // Кадр камеры копируем и показываем ровно тот, на котором найдено лицо: маска не отстаёт от движения
-    const liveFrame = document.createElement("canvas");
+    const liveFrame = document.createElement("canvas"), faceFrame = document.createElement("canvas");
     function grabFrame() {
       if (liveFrame.width !== video.videoWidth) liveFrame.width = video.videoWidth;
       if (liveFrame.height !== video.videoHeight) liveFrame.height = video.videoHeight;
       liveFrame.getContext("2d").drawImage(video, 0, 0);
+      // лицо ищем на уменьшенной копии: кадр камеры большой, а слежение остаётся быстрым
+      const k = Math.min(1, 960 / Math.max(liveFrame.width, liveFrame.height));
+      const w = Math.round(liveFrame.width * k), h = Math.round(liveFrame.height * k);
+      if (faceFrame.width !== w) faceFrame.width = w;
+      if (faceFrame.height !== h) faceFrame.height = h;
+      faceFrame.getContext("2d").drawImage(liveFrame, 0, 0, w, h);
     }
     function showFrame() {
       const tf = getCoverTransform(liveFrame.width, liveFrame.height, photoCanvas.width, photoCanvas.height);
@@ -1304,7 +1310,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
       try {
         stream = await GiftCam.open({
-          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false,
         });
         video.srcObject = stream;
@@ -1341,7 +1347,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
           lastVideoTime = video.currentTime;
           grabFrame();
           try {
-            const res = faceLandmarker.detectForVideo(liveFrame, now);
+            const res = faceLandmarker.detectForVideo(faceFrame, now);
             const faces = toFaces(res);
             if (faces.length > 0) {
               noFaceFrames = 0;
@@ -1427,40 +1433,42 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       flash.classList.add("on");
       requestAnimationFrame(() => requestAnimationFrame(() => flash.classList.remove("on")));
 
-      const outW = 1080;
-      const outH = Math.round((outW * frameH) / frameW);
-      const snap = document.createElement("canvas");
-      snap.width = outW;
-      snap.height = outH;
-      const sctx = snap.getContext("2d");
-
       const mirrored = !isStaticPhoto && facingMode === "user";
-      if (mirrored) {
-        sctx.translate(outW, 0);
-        sctx.scale(-1, 1);
-      }
-
-      if (isStaticPhoto && staticImage) {
-        const tf = getCoverTransform(staticImage.naturalWidth, staticImage.naturalHeight, outW, outH);
-        sctx.drawImage(staticImage, tf.offsetX, tf.offsetY, tf.drawW, tf.drawH);
-      } else if (video.readyState >= 2) {
-        if (!faceLandmarker) grabFrame();
-        const tf = getCoverTransform(liveFrame.width, liveFrame.height, outW, outH);
-        sctx.drawImage(liveFrame, tf.offsetX, tf.offsetY, tf.drawW, tf.drawH);
-      }
-
-      // маску для снимка рисуем заново в полном размере
-      renderer.setPixelRatio(outW / frameW);
-      renderer.setSize(frameW, frameH, false);
-      renderer.render(scene, camera);
-      sctx.drawImage(glCanvas, 0, 0, outW, outH);
-      updateFrameSize();
+      if (!isStaticPhoto && !faceLandmarker) grabFrame();
+      const src = isStaticPhoto ? staticImage : liveFrame;
+      const srcW = src.naturalWidth || src.width, srcH = src.naturalHeight || src.height;
+      const FW = frameW, FH = frameH, tf = getCoverTransform(srcW, srcH, FW, FH);
+      // карточка заполняется целиком: берём из кадра окно в её пропорциях, маску рисуем заново в полном размере
+      const compose = (w, h) => {
+        const vh = Math.min(FH, tf.drawW * h / w), vw = vh * w / h, x0 = (FW - vw) / 2, y0 = (FH - vh) / 2, k = w / vw;
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const g = c.getContext("2d");
+        g.imageSmoothingQuality = "high";
+        if (mirrored) {
+          g.translate(w, 0);
+          g.scale(-1, 1);
+        }
+        g.drawImage(src, (tf.offsetX - x0) * k, (tf.offsetY - y0) * k, tf.drawW * k, tf.drawH * k);
+        renderer.setPixelRatio(1);
+        renderer.setSize(w, h, false);
+        camera.left = x0;
+        camera.right = x0 + vw;
+        camera.top = -y0;
+        camera.bottom = -(y0 + vh);
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+        g.drawImage(glCanvas, 0, 0, w, h);
+        updateFrameSize();
+        return c;
+      };
 
       const wasLive = !isStaticPhoto;
       stopCameraStream();
       GiftEnd.open({
         game: "maska",
-        work: { canvas: snap, bg: "#3748FF", fit: "inset" },
+        work: { render: compose, bg: "#141414" },
         onAgain: () => (wasLive ? openLiveCamera() : setAppState("dropzone")),
       });
     }

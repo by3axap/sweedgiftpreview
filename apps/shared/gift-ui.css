@@ -42,14 +42,21 @@
 .ge-plain{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none}
 .ge-plain .ge-stack{transition:none;transform:none}
 
-/* телефон: карточка на весь экран, кнопки поверх неё */
-.ge-m{padding:0;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
-.ge-m .ge-stack{position:absolute;inset:0;display:block}
-.ge-m .ge-card{position:absolute;inset:0;border-radius:0;box-shadow:none}
-.ge-m .ge-actions{position:absolute;left:var(--g-pad);right:var(--g-pad);bottom:var(--g-bottom)}
-.ge-m .ge-sheet{left:var(--g-pad);right:var(--g-pad);bottom:calc(var(--g-bottom) + var(--g-h) + var(--g-gap))}
-.ge-m .ge-bars{top:9px}
-.ge-m .ge-toast{top:64px;width:max-content}
+/* Суфле: вокруг карточки чистый белый фон, без размытия и теней */
+[data-game=sufle] .ge{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-game=sufle] .ge-card{box-shadow:none}
+[data-game=sufle] .ge-card::before{display:none!important}
+
+/* телефон: поля вокруг карточки как у жёлтой плашки, кнопки внутри.
+   Угол карточки = радиус кнопки + отступ до неё, поэтому скругления идут параллельно */
+.ge-m{--ge-r:calc(var(--g-h)/2 + var(--g-pad));padding:0;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+.ge-m .ge-stack{position:absolute;inset:max(var(--g-pad),env(safe-area-inset-top,0px)) var(--g-pad) var(--g-bottom);display:block}
+.ge-m .ge-card{position:absolute;inset:0;border-radius:var(--ge-r);box-shadow:none}
+.ge-m .ge-card::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;border:1px solid rgba(0,0,0,.08);pointer-events:none} /* край белых карточек на белом */
+.ge-m .ge-actions{position:absolute;left:var(--g-pad);right:var(--g-pad);bottom:var(--g-pad)}
+.ge-m .ge-bars{top:9px;left:28px;right:28px}
+.ge-m .ge-x{top:24px;right:24px;width:38px;height:38px}
+.ge-m .ge-toast{top:74px;width:max-content}
 @media (prefers-reduced-motion:reduce){.ge,.ge-stack{transition:none}}
 
 /* ---------- внутри сайта крестик один: свои крестики игр скрыты ---------- */
@@ -94,27 +101,6 @@
 
 /* ---------- прелоадер с котом: один на все загрузки ---------- */
 .cat-load{display:block;width:min(220px,52vw);height:auto;-webkit-user-drag:none}
-/* камера и поиск лица: кот на белой карточке */
-/* камера и поиск лица: кот на белой карточке */
-/* камера и поиск лица: кот на белой карточке */
-/* камера и поиск лица: кот на белой карточке */
-/* камера и поиск лица: кот на белой карточке */
-/* камера и поиск лица: кот на белой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
-/* камера и поиск лица: кот на салатовой карточке */
 /* камера и поиск лица: кот на салатовой карточке */
 .scan-pill.scan-pill{inset:-1px;width:auto;height:auto;transform:none;padding:0;border-radius:0;font-size:0;background:#34f500 url(../../img/preloader.webp) center/min(220px,52vw) auto no-repeat}
 .scan-pill.scan-pill::after{display:none}

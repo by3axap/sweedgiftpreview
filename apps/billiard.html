@@ -211,9 +211,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site #rs{display:none!important}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
-<script src="shared/gift-end.js?v=20261223end8"></script>
-<script src="shared/marquee.js?v=20261223end8"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end10">
+<script src="shared/gift-end.js?v=20261224end10"></script>
+<script src="shared/marquee.js?v=20261224end10"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -306,8 +306,9 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     const availH = Math.max(280, vh - (14 + 18 + actionsH + gap + extraMobile));
     const ratio = 16 / 9;
 
-    const fw = Math.round(Math.min(availW, availH / ratio, 420));
-    const fh = Math.round(fw * ratio);
+    const phone = vh > vw && vw <= 680;
+    const fw = Math.round(phone ? availW : Math.min(availW, availH / ratio, 420));
+    const fh = Math.round(phone ? Math.min(fw * ratio, vh - 118) : fw * ratio);
     const maxGameH = Math.round(vh - (isDesktop ? 28 : 118));
     const gh = Math.max(fh, Math.min(maxGameH, fh + actionsH + gap));
 
@@ -747,8 +748,60 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     ];
   }
 
+  // Палец: пока он ведёт по столу, кий смотрит на палец. Повёл обратно к шару: направление
+  // замирает, кий оттягивается, отпустил — удар. Если начать прямо от белого шара, работает рогатка:
+  // тянешь назад, шар летит вперёд.
+  let finger = null;
+  function fingerDown(x, y, c) {
+    const near = Math.hypot(x - c.x, y - c.y) < R * 2.4;
+    finger = { sling: near, x, y, trail: [{ x, y, a: aim }], lock: null };
+    if (!near) finger.trail[0].a = aim = Math.atan2(y - c.y, x - c.x);
+  }
+  function fingerMove(x, y, c) {
+    const f = finger;
+    if (f.sling) {
+      const d = Math.hypot(x - f.x, y - f.y);
+      if (d > 10) aim = Math.atan2(f.y - y, f.x - x);
+      power = Math.max(0, Math.min(1, (d - 14) / 190));
+      return;
+    }
+    if (f.lock) {
+      const pull = (f.lock.x - x) * Math.cos(aim) + (f.lock.y - y) * Math.sin(aim);
+      if (pull > -8) {
+        power = Math.max(0, Math.min(1, (pull - 14) / 190));
+        return;
+      }
+      f.lock = null; // палец снова ушёл вперёд: продолжаем целиться
+      f.trail = [];
+      power = 0;
+    }
+    // шаг около 20 единиц стола отличает поворот от оттяжки
+    let from = null;
+    for (let i = f.trail.length - 1; i >= 0 && !from; i--) {
+      if (Math.hypot(x - f.trail[i].x, y - f.trail[i].y) >= 20) from = f.trail[i];
+    }
+    if (from) {
+      const len = Math.hypot(x - from.x, y - from.y);
+      const back = ((from.x - x) * Math.cos(from.a) + (from.y - y) * Math.sin(from.a)) / len;
+      if (back > 0.75) {
+        f.lock = from;
+        aim = from.a;
+        power = Math.max(0, Math.min(1, (len * back - 14) / 190));
+        return;
+      }
+    }
+    if (Math.hypot(x - c.x, y - c.y) > R) aim = Math.atan2(y - c.y, x - c.x);
+    f.trail.push({ x, y, a: aim });
+    if (f.trail.length > 60) f.trail.shift();
+  }
+
   cv.addEventListener('pointermove', e => {
     if (state !== 'aim') return;
+    if (finger && drag) {
+      const c = cue();
+      if (c) fingerMove(...ptGame(e), c);
+      return;
+    }
     const [x, y] = ptGame(e);
     const c = cue();
     if (!c) return;
@@ -762,12 +815,14 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   });
 
   cv.addEventListener('pointerdown', e => {
-    if (state !== 'aim') return;
+    if (state !== 'aim' || drag) return;
     const c = cue();
     if (!c) return;
     cv.setPointerCapture(e.pointerId);
     const [x, y] = ptGame(e);
-    aim = Math.atan2(y - c.y, x - c.x);
+    finger = null;
+    if (e.pointerType === 'mouse') aim = Math.atan2(y - c.y, x - c.x);
+    else fingerDown(x, y, c);
     drag = { x, y };
     power = 0;
   });
@@ -819,7 +874,10 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   }
 
   cv.addEventListener('pointerup', releaseShot);
-  cv.addEventListener('pointercancel', releaseShot);
+  cv.addEventListener('pointercancel', () => {
+    power = 0; // система прервала касание: случайного удара быть не должно
+    drag = null;
+  });
 
   addEventListener('keydown', e => {
     if (state === 'aim' && !drag) {

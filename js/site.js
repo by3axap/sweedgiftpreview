@@ -36,7 +36,7 @@ function fillTip(id){
  tipCta.textContent=c.dataset.cta;$('tipEmo').src='img/emoji/'+id+'.webp';
 }
 // телефон: плашка текущей конфеты; при свайпе гаснет и появляется уже с новой
-var mobId=null,mobTop=null;
+var mobId=null;
 function mobTip(){
  var on=open&&!body.classList.contains('modal-open');
  tip.classList.toggle('on',on);
@@ -45,12 +45,11 @@ function mobTip(){
  if(id!==mobId){mobId=activeId=id;fillTip(id);tip.classList.remove('below')}
  var k=Math.max(0,1-a.away*2.4);
  tip.style.opacity=k;tip.style.pointerEvents=k>.6?'auto':'none';
- // конфета ровно в центре экрана, подпись внизу поверх коробки: над жёлтой плашкой, а когда та закрыта, у нижнего края
- scene.setMobileY(innerHeight/2);
- var y=(noteDismissed?innerHeight-14:note.offsetTop-10)-tip.offsetHeight;
- mobTop=mobTop===null||Math.abs(y-mobTop)<.5?y:mobTop+(y-mobTop)*.16;
+ // конфета чуть выше центра экрана: на полпути между ним и серединой пустого места от логотипа до коробки
+ scene.setMobileY((innerHeight/2+($('logo').getBoundingClientRect().bottom+a.box)/2)/2);
+ // подпись поверх коробки над жёлтой плашкой; остаётся там же, когда плашку закрыли
  tip.style.left=Math.round((innerWidth-tip.offsetWidth)/2)+'px';
- tip.style.top=mobTop.toFixed(1)+'px';
+ tip.style.top=note.offsetTop-10-tip.offsetHeight+'px';
 }
 function placeById(id){
  if(!tip)return;
@@ -133,7 +132,7 @@ var WAIT={santa:1,sibir:1},ready=false; // игры с долгой загруз
 var app=$('app'),closeBtn=$('appClose'),frame=null,cleanup=null,pauseTimer=null;
 function openGame(id){
  var c=candyBtnById[id];if(!c||!app||app.classList.contains('on'))return;
- clearTimeout(cleanup);if(frame)frame.remove();
+ clearTimeout(cleanup);if(frame){try{frame.contentWindow.postMessage('gift:bye','*')}catch(e){}var old=frame;setTimeout(function(){old.remove()},60)}
  var r=scene.getCandyRect?scene.getCandyRect(id):null;
  app.style.setProperty('--cx',(r?(r.left+r.width/2):innerWidth/2)+'px');
  app.style.setProperty('--cy',(r?(r.top+r.height/2):innerHeight/2)+'px');
@@ -148,7 +147,7 @@ function openGame(id){
   f.classList.add('ready');f.contentWindow.postMessage('gift:go','*');
   if(app.classList.contains('on')){f.focus();try{f.contentWindow.focus()}catch(e){}}
  })()};
- f.src=c.dataset.app+'?v=20261223end9';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
+ f.src=c.dataset.app+'?v=20261224end10';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
  app.setAttribute('aria-label',c.dataset.title);app.setAttribute('aria-hidden','false');
  hideTip(true);body.classList.add('modal-open');
  app.offsetWidth;app.classList.add('on');
@@ -166,7 +165,8 @@ function closeGame(){
  if(!app||!app.classList.contains('on'))return;
  clearTimeout(pauseTimer);scene.setPaused(false);
  setHash('');app.classList.remove('on');app.setAttribute('aria-hidden','true');body.classList.remove('modal-open');
- var f=frame;cleanup=setTimeout(function(){if(f)f.remove();if(frame===f)frame=null},520);
+ var f=frame;setTimeout(function(){try{f.contentWindow.postMessage('gift:bye','*')}catch(e){}},460); // игра отдаёт видеопамять и камеру
+ cleanup=setTimeout(function(){if(f)f.remove();if(frame===f)frame=null},620);
  window.focus();
 }
 if(closeBtn)closeBtn.addEventListener('click',function(e){e.stopPropagation();closeGame()});

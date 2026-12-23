@@ -406,9 +406,9 @@ html,body{
 .in-site .close-btn[hidden]{display:none}
 .in-site .close-btn svg{display:none}
 .in-site .close-btn::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
-<script src="shared/gift-end.js?v=20261223end8"></script>
-<script src="shared/marquee.js?v=20261223end8"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end10">
+<script src="shared/gift-end.js?v=20261224end10"></script>
+<script src="shared/marquee.js?v=20261224end10"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -1346,7 +1346,7 @@ function uploadTexture(canvas){
   gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  const p2 = n => Math.min(1024, 2 ** Math.round(Math.log2(Math.max(64, n))));
+  const p2 = n => Math.min(2048, 2 ** Math.ceil(Math.log2(Math.max(64, n))));
   const pc = document.createElement('canvas'); pc.width = p2(canvas.width); pc.height = p2(canvas.height);
   const px = pc.getContext('2d'); px.imageSmoothingQuality = 'high'; px.drawImage(canvas, 0, 0, pc.width, pc.height);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pc);
@@ -1530,7 +1530,7 @@ function drawWinner(EW, EH, o){
   const winner = deck[winnerIndex];
   if(!winner || !base) return null;
   const prevW = glc.width, prevH = glc.height;
-  renderFaceGL(winner.pos, Math.min(1080, EW));
+  renderFaceGL(winner.pos, Math.min(1440, EW));
   const faceSnap = document.createElement('canvas'); faceSnap.width = glc.width; faceSnap.height = glc.height;
   faceSnap.getContext('2d').drawImage(glc, 0, 0);
   renderFaceGL(winner.pos, prevW); glc.width = prevW; glc.height = prevH; renderFaceGL(winner.pos, prevW);
@@ -1633,7 +1633,7 @@ async function processAndLaunchCard(sourceCanvasOrBlob){
       orig = sourceCanvasOrBlob;
     } else {
       const decoded = await decodeAnyBlob(sourceCanvasOrBlob);
-      orig = toCanvasFast(decoded, 960);
+      orig = toCanvasFast(decoded, 1600);
     }
     sourceOrig = orig;
     const det = await detectFaceFast(sourceOrig);
@@ -1656,7 +1656,7 @@ async function processAndLaunchCard(sourceCanvasOrBlob){
 function openInFrameCamera(){
   btnPrimary.disabled = true;
   GiftCam.open({
-    video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } },
+    video: { facingMode: 'user', width: { ideal: 1440 }, height: { ideal: 1920 } },
     audio: false
   }).then(stream => {
     camStream = stream;
@@ -1687,7 +1687,7 @@ function captureFromInFrameCamera(){
     sy = (vh - sh) * 0.5;
   }
   const c = document.createElement('canvas');
-  const outW = Math.min(960, Math.round(sw));
+  const outW = Math.min(1440, Math.round(sw));
   const outH = Math.round(outW / targetAspect);
   c.width = outW; c.height = outH;
   const ctx = c.getContext('2d');

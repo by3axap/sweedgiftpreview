@@ -598,9 +598,9 @@ input[type="range"] {
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
-<script src="shared/gift-end.js?v=20261223end8"></script>
-<script src="shared/marquee.js?v=20261223end8"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end10">
+<script src="shared/gift-end.js?v=20261224end10"></script>
+<script src="shared/marquee.js?v=20261224end10"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -1149,8 +1149,36 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         o.drawImage(t.canvas, 0, 0);
       } else {
         o.imageSmoothingQuality = 'high';
-        o.drawImage(SH, ox, oy, W * k, H * k);
+        const S = Math.min(3, Math.ceil(k), Math.floor(Math.sqrt(7e6 / (W * H))));
+        o.drawImage(S > 1 ? sharpStrokes(S) : SH, ox, oy, W * k, H * k);
       }
+      return c;
+    }
+
+    // Поле высот плавное: увеличиваем его и заново считаем свет, поэтому блики и края остаются резкими
+    function sharpStrokes(S) {
+      const keep = [W, H, hSmooth, hTemp, img];
+      const w0 = W, h0 = H, src = hSmooth, w = W * S, h = H * S;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const big = new Float32Array(w * h), tmp = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        const fy = Math.max(0, Math.min(h0 - 1, (y + 0.5) / S - 0.5)), y0 = Math.min(h0 - 2, fy | 0), ty = fy - y0;
+        for (let x = 0; x < w; x++) {
+          const fx = Math.max(0, Math.min(w0 - 1, (x + 0.5) / S - 0.5)), x0 = Math.min(w0 - 2, fx | 0), tx = fx - x0, i = y0 * w0 + x0;
+          big[y * w + x] = (src[i] * (1 - tx) + src[i + 1] * tx) * (1 - ty) + (src[i + w0] * (1 - tx) + src[i + w0 + 1] * tx) * ty;
+        }
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        const a = pass ? tmp : big, b = pass ? big : tmp, d = pass ? w : 1;
+        for (let y = 2; y < h - 2; y++) for (let i = y * w + 2, e = i + w - 4; i < e; i++) {
+          b[i] = (a[i - 2 * d] + 4 * a[i - d] + 6 * a[i] + 4 * a[i + d] + a[i + 2 * d]) * 0.0625;
+        }
+      }
+      const g = c.getContext('2d');
+      W = w; H = h; hSmooth = big; img = g.createImageData(w, h);
+      try { renderRegion(0, 0, w - 1, h - 1, g, S); } finally { [W, H, hSmooth, hTemp, img] = keep; }
       return c;
     }
 
@@ -1726,20 +1754,20 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   }
   $('[data-preset=tinsel]').style.background = tinselSwatch();
 
-  function renderRegion(x0, y0, x1, y1) {
+  function renderRegion(x0, y0, x1, y1, big, S = 1) { // big: контекст увеличенной копии, поле высот уже готово
     const rx0 = Math.max(0, x0);
     const ry0 = Math.max(0, y0);
     const rx1 = Math.min(W - 1, x1);
     const ry1 = Math.min(H - 1, y1);
     if (rx1 < rx0 || ry1 < ry0) return;
-    if (state.preset === 'tinsel') { paintTinsel(); return; }
+    if (!big && state.preset === 'tinsel') { paintTinsel(); return; }
 
     const bx0 = Math.max(0, rx0 - 6);
     const by0 = Math.max(0, ry0 - 6);
     const bx1 = Math.min(W - 1, rx1 + 6);
     const by1 = Math.min(H - 1, ry1 + 6);
 
-    smoothHeightRegion(bx0, by0, bx1, by1);
+    if (!big) smoothHeightRegion(bx0, by0, bx1, by1);
 
     const out = img.data;
     const presetName = state.preset;
@@ -1757,7 +1785,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     const hLen = Math.hypot(hx0, hy0, hz0);
     const Hx = hx0 / hLen, Hy = hy0 / hLen, Hz = hz0 / hLen;
 
-    const gradScale = vol * 4.4;
+    const gradScale = vol * 4.4 * S;
 
     for (let y = ry0; y <= ry1; y++) {
       const row = y * W;
@@ -1852,6 +1880,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       }
     }
 
+    if (big) { big.putImageData(img, 0, 0); return; }
     sx.putImageData(img, 0, 0, rx0, ry0, rx1 - rx0 + 1, ry1 - ry0 + 1);
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(SH, 0, 0);

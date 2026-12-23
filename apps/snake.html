@@ -185,7 +185,7 @@ canvas#poster{
 /* вертикальный телефон: сверху поле с надписью посередине, снизу полоса с джойстиком */
 @media (max-width:768px) and (orientation:portrait),(pointer:coarse) and (orientation:portrait){
   :root{--joy:calc(clamp(156px,22vh,196px) + var(--sb))}
-  .joy{left:0;right:0;bottom:0;height:var(--joy);padding-bottom:var(--sb);background:#fff;border-top:1px solid #e2e2e2}
+  .joy{left:0;right:0;bottom:0;height:var(--joy);padding-bottom:var(--sb);background:#fff}
   .intro-logo{top:0;bottom:var(--joy);align-items:center;padding:0 1vw}
   .intro{bottom:var(--joy);padding:0;justify-content:flex-start}
   .intro-center{margin-top:calc((100dvh - var(--joy))/2 + 13vw)}
@@ -197,9 +197,9 @@ canvas#poster{
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
-<script src="shared/gift-end.js?v=20261223end8"></script>
-<script src="shared/marquee.js?v=20261223end8"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end10">
+<script src="shared/gift-end.js?v=20261224end10"></script>
+<script src="shared/marquee.js?v=20261224end10"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -223,7 +223,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   </div>
 </div>
 
-<canvas id="poster" width="1080" height="1920" style="display:none"></canvas>
 <div class="toast" id="toast"></div>
 
 <!-- Телефон: джойстик под игровым полем -->
@@ -252,7 +251,7 @@ function syncLayout(){
   const vh=Math.max(240,(window.innerHeight||540)-under);
   cv.style.height=under?vh+'px':'';
   const portrait=vh>vw;
-  DPR=Math.max(2,Math.min(window.devicePixelRatio||1,3));
+  DPR=2;
   // Compute balanced square cell size so grid fills the entire viewport on desktop, tablet & mobile
   const targetShort=portrait?14:18;
   const cell=Math.max(24,Math.min(48,Math.floor(Math.min(vw,vh)/targetShort)));
@@ -406,85 +405,76 @@ function buildWish(eaten){
   const pick=seen.sort(()=>Math.random()-.5).slice(0,3);
   return['В 2027 желаем тебе',pick[0]+',',pick[1]+' и '+pick[2]+'.'];
 }
-function renderPoster(){
-  const p=document.getElementById('poster'),g=p.getContext('2d'),W=540,H=960,PS=p.width/W;
-  g.setTransform(PS,0,0,PS,0,0);
-  g.imageSmoothingEnabled=true;
-  g.imageSmoothingQuality='high';
-  // Белый постер: в закрывашке он лежит на красном фоне
-  g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
-
-  // Abstract randomized collage in lower/side zones
+let plan=null;
+// раскладку наград выбираем один раз, чтобы на экране и в файле был один и тот же постер
+function planPoster(){
   const eaten=items.slice(1);
   const zones=[
-    [.13,.54,.24],[.87,.57,.24],[.09,.65,.26],[.90,.68,.26],
-    [.13,.79,.34],[.84,.80,.36],[.47,.83,.34],[.28,.93,.34],[.68,.93,.34],[.50,.96,.30]
+    [.13,.10,.24],[.87,.14,.24],[.09,.30,.26],[.90,.36,.26],
+    [.13,.60,.34],[.84,.62,.36],[.47,.70,.34],[.28,.91,.34],[.68,.91,.34],[.50,.98,.30]
   ];
-  const order=[...eaten].sort(()=>Math.random()-.5);
-  const placed=[];
-  for(let i=0;i<order.length;i++){
-    const z=zones[i%zones.length];
-    const layer=Math.floor(i/zones.length);
-    const jx=(Math.random()-.5)*W*.09;
-    const jy=(Math.random()-.5)*H*.045+(layer*.025*H*(Math.random()>.5?1:-1));
-    const px=z[0]*W+jx,py=Math.max(H*.49,Math.min(H*.97,z[1]*H+jy));
-    const sz=W*(z[2]*(.86+Math.random()*.28))*(layer?.85:1);
-    const rot=(Math.random()-.5)*.45;
-    placed.push({item:order[i],x:px,y:py,sz,rot});
-  }
-  placed.sort((a,b)=>a.sz-b.sz);
-  for(const d of placed){
-    const im=FOOD_IMGS[d.item.idx];
+  const placed=[...eaten].sort(()=>Math.random()-.5).map((item,i)=>{
+    const z=zones[i%zones.length],layer=Math.floor(i/zones.length);
+    return{idx:item.idx,x:z[0]+(Math.random()-.5)*.09,y:Math.max(.02,Math.min(1,z[1]+(Math.random()-.5)*.08+layer*.05*(Math.random()>.5?1:-1))),
+      sz:z[2]*(.86+Math.random()*.28)*(layer?.85:1),rot:(Math.random()-.5)*.45};
+  }).sort((a,b)=>a.sz-b.sz);
+  plan={placed,wish:buildWish(eaten),eyes:score>=30?3:score>=20?2:1};
+}
+const HD=[];
+function hd(n,low){const im=HD[n];return im&&im.complete&&im.naturalWidth?im:low}
+addEventListener('load',()=>setTimeout(()=>{
+  const t=document.createElement('script');t.src='snake-hd.js';
+  t.onload=()=>SNAKE_HD.forEach((src,n)=>{const im=new Image();im.src=src;HD[n]=im});
+  document.head.appendChild(t);
+},1500));
+/* Постер рисуется под любой размер: глаза и рот сверху, поздравление, ниже награды до самого края */
+function drawPoster(w,h,o){
+  const out=document.createElement('canvas');out.width=w;out.height=h;
+  const g=out.getContext('2d'),W=540,u=w/W,H=h/u,T=(o&&o.top||0)/u,B=(o&&o.bottom||0)/u;
+  g.scale(u,u);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
+  const ew=W*.64,mw=W,mh=W*252/700,spare=Math.max(0,H-T-B-880);
+  const ey=T+10+spare*.18,my=ey+ew*.63,ty=my+mh+36+spare*.08;
+  const y0=ty-10,y1=H-B*.75-30;
+  for(const d of plan.placed){
+    const im=hd(d.idx,FOOD_IMGS[d.idx]);
     if(!im||!im.complete||!im.naturalWidth)continue;
-    const k=Math.min(d.sz/im.naturalWidth,d.sz/im.naturalHeight);
-    const w=im.naturalWidth*k,h=im.naturalHeight*k;
-    g.save();g.translate(d.x,d.y);g.rotate(d.rot);
-    g.drawImage(im,-w/2,-h/2,w,h);
+    const k=d.sz*W/Math.max(im.naturalWidth,im.naturalHeight),iw=im.naturalWidth*k,ih=im.naturalHeight*k;
+    g.save();g.translate(d.x*W,y0+(y1-y0)*d.y);g.rotate(d.rot);
+    g.drawImage(im,-iw/2,-ih/2,iw,ih);
     g.restore();
   }
-
-  // Full-width mouth flipped so teeth point DOWN + big eyes overlapping on top
-  const mw=W,mh=W*252/700,my=H*.345;
+  const n0=FOOD_META.length,mouth=hd(n0,MOUTH),eyes=hd(n0+plan.eyes,[EYES,EYES_RED,EYES_VEINS][plan.eyes-1]);
   g.save();g.translate(0,my+mh);g.scale(1,-1);
-  if(MOUTH.complete&&MOUTH.naturalWidth)g.drawImage(MOUTH,0,0,mw,mh);
+  if(mouth.complete&&mouth.naturalWidth)g.drawImage(mouth,0,0,mw,mh);
   g.restore();
-  const ew=W*.60,ey=H*.135;
-  const eyeImg=score>=30?EYES_VEINS:score>=20?EYES_RED:EYES;
-  if(eyeImg.complete&&eyeImg.naturalWidth)g.drawImage(eyeImg,(W-ew)/2,ey,ew,ew);
+  if(eyes.complete&&eyes.naturalWidth)g.drawImage(eyes,(W-ew)/2,ey,ew,ew);
 
-  // Bold Helvetica Neue headline "С НОВЫМ ГОДОМ 2027"
   g.fillStyle='#000000';g.textAlign='center';g.textBaseline='middle';
   const lines=['С НОВЫМ','ГОДОМ','2027'];
-  const ty=my+mh+34;
   g.save();
-  if('letterSpacing' in g)g.letterSpacing='-2.2px';
-  g.font='700 54px "Helvetica Neue",Helvetica,Arial,sans-serif';
-  lines.forEach((txt,idx)=>g.fillText(txt,W/2,ty+idx*49));
+  if('letterSpacing' in g)g.letterSpacing=-2.4*u+'px';
+  g.font='700 60px "Helvetica Neue",Helvetica,Arial,sans-serif';
+  lines.forEach((txt,idx)=>g.fillText(txt,W/2,ty+idx*54));
   g.restore();
 
-  // 3-line personalized 2027 wish on yellow rounded stroke plaque
-  const wish=buildWish(eaten);
   g.save();
-  if('letterSpacing' in g)g.letterSpacing='-0.3px';
-  g.font='400 15.5px "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif';
-  const wy=ty+lines.length*49+24;
-  g.strokeStyle='#FFF700';g.lineWidth=18;g.lineJoin='round';g.lineCap='round';
-  wish.forEach((wline,idx)=>g.strokeText(wline,W/2,wy+idx*19));
+  g.font='400 17px "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif';
+  const wy=ty+lines.length*54+26;
+  g.strokeStyle='#FFF700';g.lineWidth=20;g.lineJoin='round';g.lineCap='round';
+  plan.wish.forEach((wline,idx)=>g.strokeText(wline,W/2,wy+idx*21));
   g.fillStyle='#000000';
-  wish.forEach((wline,idx)=>g.fillText(wline,W/2,wy+idx*19));
+  plan.wish.forEach((wline,idx)=>g.fillText(wline,W/2,wy+idx*21));
   g.restore();
+  return out;
 }
 function over(){
   state='over';clearInterval(timer);
   if(score>hi)hi=score;
   updateStoryFrameSize();
-  renderPoster();
+  planPoster();
   document.getElementById('ov').style.display='none';
-  // без верхнего поля, пропорции постера из макета
-  const p=document.getElementById('poster'),out=document.createElement('canvas');
-  out.width=1080;out.height=1610;
-  out.getContext('2d').drawImage(p,0,310,1080,1610,0,0,1080,1610);
-  GiftEnd.open({game:'bounty',work:{canvas:out,bg:'#FF0000',fit:'inset'},onAgain(){start();focusGame()}});
+  GiftEnd.open({game:'bounty',work:{render:drawPoster,bg:'#ffffff'},onAgain(){start();focusGame()}});
 }
 function show(t,m,b){
   document.getElementById('t').textContent=t;

@@ -26,7 +26,8 @@ var BLUE='data:image/webp;base64,UklGRuAOAABXRUJQVlA4WAoAAAAQAAAAjwAAjwAAQUxQSHA
 try{document.fonts.load('16px "PP Neue Montreal"','Аа')}catch(e){}
 var FONT='"PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif';
 var SLIDE=[4500,6500];           // сколько держится каждая карточка, мс
-var OUT_W=1080,OUT_H=1920;       // размер файлов для соцсетей
+var OUT_W=1080,OUT_H=1920;       // размер видео для соцсетей
+var PIC_W=1440,PIC_H=2560;       // размер картинок: больше, чем у видео
 var BASE=(document.currentScript&&document.currentScript.src||'').replace(/[^\/]*$/,'');
 
 function img(src){var i=new Image();i.src=src;return i}
@@ -39,6 +40,18 @@ function info(game){var g=GAMES[game];return cur&&cur.wish&&cur.game===game?Obje
 function lum(hex){var m=/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex||'');if(!m)return 1;var h=m[1];
  if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];var n=parseInt(h,16);
  return (.2126*(n>>16&255)+.7152*(n>>8&255)+.0722*(n&255))/255}
+// Когда игру закрывают, она сразу отдаёт видеопамять, камеру и холсты: Safari сам делает это с большой задержкой
+var glUsed=[],streams=[];
+[window.HTMLCanvasElement,window.OffscreenCanvas].forEach(function(C){if(!C)return;var g=C.prototype.getContext;
+ C.prototype.getContext=function(t){var x=g.apply(this,arguments);if(x&&/gl/.test(t)&&glUsed.indexOf(x)<0)glUsed.push(x);return x}});
+function bye(){
+ if(cur)close();
+ streams.forEach(function(s){s.getTracks().forEach(function(t){t.stop()})});
+ glUsed.forEach(function(x){try{var e=x.getExtension('WEBGL_lose_context');if(e)e.loseContext()}catch(e){}});
+ glUsed=[];streams=[];
+ [].forEach.call(document.querySelectorAll('canvas'),function(c){try{c.width=c.height=1}catch(e){}});
+}
+addEventListener('message',function(e){if(e.source===parent&&e.data==='gift:bye')bye()});
 function isMobile(){return innerWidth<=680||(innerHeight>innerWidth&&innerWidth<=900)}
 function isTouch(){return matchMedia('(pointer:coarse)').matches}
 
@@ -57,7 +70,7 @@ function drawGreeting(c,w,h,game,o){
  c.save();c.fillStyle=o.bg||g.bg;c.fillRect(0,0,w,h);c.globalAlpha=o.alpha==null?1:o.alpha;c.scale(u,u);
  var fs=28,lh=29.5;c.font='400 '+fs+'px '+FONT;if('letterSpacing' in c)c.letterSpacing='-1.1px';
  var lines=wrap(c,g.wish,490),avail=H-top-bot,fixed=218+lines.length*lh+37;
- var hh=Math.max(120,Math.min(o.size||290,avail-fixed-(o.size?50:90))),rest=avail-fixed-hh;
+ var hh=Math.max(120,Math.min(o.size||290,avail-fixed-(o.size?72:90))),rest=avail-fixed-hh;
  var pad=Math.max(12,rest*.2),gap=Math.max(14,(rest-pad*2)/3);
  var y=top+pad;
  c.save();c.translate(0,y-70);c.fillStyle=ink;c.fill(logo);c.restore();
@@ -79,8 +92,10 @@ function drawGreeting(c,w,h,game,o){
 function drawWork(c,w,h,wk,o){
  o=o||{};var s=wk.canvas,top=o.top||0,bot=o.bottom||0;
  if(wk.render){ // игра сама верстает работу под нужный размер
-  var key=w+'x'+h;if(wk.key!==key){wk.made=wk.render(w,h,{top:top,bottom:bot});wk.key=key}
-  c.drawImage(wk.made,0,0,w,h);return}
+  var key=w+'x'+h,m=wk.made=wk.made||{};if(!m[key]){
+   var ks=Object.keys(m).filter(function(k){return k!==PIC_W+'x'+PIC_H});if(ks.length>1)delete m[ks[0]]; // после поворота экрана старый размер не нужен
+   m[key]=wk.render(w,h,{top:top,bottom:bot})}
+  c.drawImage(m[key],0,0,w,h);return}
  if(wk.live){wk.live(c,w,h,{top:top,bottom:bot,yaw:o.yaw},o.t==null?99:o.t);return}
  c.fillStyle=wk.bg||'#fff';c.fillRect(0,0,w,h);if(!s)return;
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
@@ -106,6 +121,9 @@ function build(){
   '<div class="ge-toast" role="status"><span></span><button type="button">Скопировать текст</button></div>';
  document.body.appendChild(root);
  cards=root.querySelector('.ge-card');cards.style.touchAction='none';cards.addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault()},{passive:false});cv=root.querySelector('canvas');cx=cv.getContext('2d');vid=root.querySelector('video');
+ // поля вокруг видео красим цветом его собственного фона: границы не видно
+ vid.addEventListener('timeupdate',function(){if(!cur||!cur.url||cur.tone||!vid.videoWidth)return;
+  try{var q=canvas(2,2),z=q.getContext('2d');z.drawImage(vid,2,2,8,8,0,0,2,2);var d=z.getImageData(0,0,1,1).data;cur.tone='rgb('+d[0]+','+d[1]+','+d[2]+')';if(idx===1)cards.style.background=cur.tone}catch(e){cur.tone='x'}});
  bars=[].slice.call(root.querySelectorAll('.ge-bars i'));btnShare=root.querySelector('.ge-share');btnAgain=root.querySelector('.ge-again');
  toastEl=root.querySelector('.ge-toast');own=root.querySelector('.ge-x');
  // события закрывашки не должны долетать до самой игры
@@ -134,7 +152,11 @@ function build(){
 }
 function layout(){
  var m=isMobile();root.classList.toggle('ge-m',m);
- if(m){W=innerWidth;HH=innerHeight;cards.style.width=cards.style.height=''}
+ if(m){cards.style.width=cards.style.height='';W=cards.clientWidth;HH=cards.clientHeight; // отступы задаёт gift-ui.css
+  var v=9/16/(W/HH);if(vid.videoWidth)v=vid.videoWidth/vid.videoHeight/(W/HH);
+  vid.style.objectFit=cur&&cur.work.fit==='cover'||Math.abs(v-1)<.09?'cover':'contain'}
+ else vid.style.objectFit='contain';
+ if(m);
  else{ // десктоп: один размер для всех игр, до 420×747
   var fh=Math.min(innerHeight-96,420*16/9),fw=Math.min(fh*9/16,innerWidth-32);fh=fw*16/9;
   W=Math.round(fw);HH=Math.round(fh);cards.style.width=W+'px';cards.style.height=HH+'px';root.style.setProperty('--ge-w',W+'px')}
@@ -144,7 +166,10 @@ function safe(){var b=btnShare.getBoundingClientRect(),r=cards.getBoundingClient
  return root.classList.contains('ge-m')?{top:58*dpr,bottom:(r.bottom-b.top)*dpr}:{top:22*dpr,bottom:8*dpr}}
 function paint(now){
  if(!cur)return;var s=safe();
- if(idx===0){s.pulse=1+.045*Math.max(0,Math.sin(((now||performance.now())-cur.at)/1000*5.2));drawGreeting(cx,cv.width,cv.height,cur.game,s)}
+ if(idx===0){s.pulse=1+.045*Math.max(0,Math.sin(((now||performance.now())-cur.at)/1000*5.2));s.noHeart=true;
+  var g=cur.greet,k=cv.width+'x'+cv.height+(heart.naturalWidth?1:0)+(blue.naturalWidth?1:0);
+  if(!g||g.k!==k){g=cur.greet={k:k,c:canvas(cv.width,cv.height)};g.p=drawGreeting(g.c.getContext('2d'),cv.width,cv.height,cur.game,s)}
+  var q=g.p.hs*s.pulse;cx.drawImage(g.c,0,0);if(heart.naturalWidth)cx.drawImage(heart,g.p.hx-q/2,g.p.hy-q/2,q,q)}
  else if(!cur.url){if(cur.work.live){s.t=((now||performance.now())-cur.at)/1000;s.yaw=cur.yaw}drawWork(cx,cv.width,cv.height,cur.work,s)}
 }
 function show(i){
@@ -152,7 +177,7 @@ function show(i){
  var isV=i===1&&!!cur.url;vid.hidden=!isV;cv.hidden=isV;
  if(isV){vid.currentTime=0;var p=vid.play();if(p&&p.catch)p.catch(function(){})}else vid.pause();
  var bg=i?cur.work.barBg||cur.work.bg||'#fff':GAMES[cur.game].bg;
- cards.style.background=i?cur.work.bg||'#fff':bg;
+ cards.style.background=i?/^rgb/.test(cur.tone)&&cur.tone||cur.work.bg||'#fff':bg;
  root.classList.toggle('ge-dark',lum(bg)>.75);
  paint();
 }
@@ -179,7 +204,7 @@ function open(o){
  if(cur)close();
  job++;
  cur={game:o.game,wish:o.wish,single:!!o.single,yaw:0,spin:0,work:o.work||{},onAgain:o.onAgain,onClose:o.onClose,at:performance.now(),files:null,hold:false};
- if(cur.work.video&&cur.work.video.size){cur.url=URL.createObjectURL(cur.work.video);vid.src=cur.url;vid.style.objectFit=isMobile()&&cur.work.fit==='cover'?'cover':'contain'}
+ if(cur.work.video&&cur.work.video.size){cur.url=URL.createObjectURL(cur.work.video);vid.src=cur.url}
  root.hidden=false;root.classList.toggle('ge-one',cur.single);root.classList.toggle('ge-plain',!!o.from);
  toast('');label('Поделиться');layout();void root.offsetWidth;root.classList.add('open');if(o.from)grow(o.from);
  tell('gift:end-on');cancelAnimationFrame(raf);show(cur.single?1:0);raf=requestAnimationFrame(loop);
@@ -211,15 +236,17 @@ function caption(){var g=info(cur.game);return g.wish+'\n\nИгра «'+g.name+'
 function ext(m){return /mp4/.test(m)?'mp4':'webm'}
 function prepare(id){
  var c=cur,p=c.files={};
- p.done=ready.then(function(){
+ p.done=ready.then(function(){return new Promise(function(r){setTimeout(r,500)})}).then(function(){ // сначала карточка плавно появляется
   if(id!==job)return;
-  var a=canvas(OUT_W,OUT_H),b=canvas(OUT_W,OUT_H);
-  drawGreeting(a.getContext('2d'),OUT_W,OUT_H,c.game,{top:30,bottom:30});
-  drawWork(b.getContext('2d'),OUT_W,OUT_H,c.work,{top:60,bottom:60});
-  var both=canvas(1644,1440),q=both.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,1644,1440);
-  q.imageSmoothingQuality='high';q.drawImage(a,0,0,810,1440);q.drawImage(b,834,0,810,1440);
-  p.a=a;p.b=b;
-  return Promise.all(c.single?[null,toBlob(b)]:[toBlob(a),toBlob(b),toBlob(both)]).then(function(r){
+  var a=canvas(PIC_W,PIC_H),b=canvas(PIC_W,PIC_H);
+  drawGreeting(a.getContext('2d'),PIC_W,PIC_H,c.game,{top:40,bottom:40});
+  drawWork(b.getContext('2d'),PIC_W,PIC_H,c.work,{top:140,bottom:100});
+  var touch=isTouch(),both=null;
+  if(!touch){both=canvas(2192,1920);var q=both.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,2192,1920);
+   q.imageSmoothingQuality='high';q.drawImage(a,0,0,1080,1920);q.drawImage(b,1112,0,1080,1920);p.a=a;p.b=b}
+  function free(x){if(touch)x.width=x.height=1;if(c.work.made)delete c.work.made[PIC_W+'x'+PIC_H]}
+  var one=c.single?Promise.resolve(null):toBlob(a);
+  return one.then(function(ra){free(a);return toBlob(b).then(function(rb){free(b);return both?toBlob(both).then(function(rc){return [ra,rb,rc]}):[ra,rb,rb]})}).then(function(r){
    p.work=file(r[1],c.single?'otkrytka':'moya-rabota');
    if(c.single)p.both=r[1];else{p.card=file(r[0],'otkrytka');p.both=r[2]}
    if(c.work.video&&c.work.video.size)p.video=new File([c.work.video],name('video')+'.'+ext(c.work.video.type),{type:c.work.video.type.split(';')[0]});
@@ -244,7 +271,7 @@ async function movie(c,id,what){
   if(t<A){x.drawImage(still,0,0);var s=pos.hs*(1+.045*Math.max(0,Math.sin(t*5.2)));x.drawImage(heart,pos.hx-s/2,pos.hy-s/2,s,s)}
   else c.work.live?c.work.live(x,OUT_W,OUT_H,{top:60,bottom:60},t+.24):x.drawImage(still,0,0)}
  if(window.VideoEncoder){try{
-  var codec=null,cfg;for(var i=0;i<CODECS.length&&!codec;i++){cfg={codec:CODECS[i],width:OUT_W,height:OUT_H,bitrate:7e6,framerate:FPS};
+  var codec=null,cfg;for(var i=0;i<CODECS.length&&!codec;i++){cfg={codec:CODECS[i],width:OUT_W,height:OUT_H,bitrate:16e6,framerate:FPS};
    if((await VideoEncoder.isConfigSupported(cfg)).supported)codec=CODECS[i]}
   if(codec){
    await script(BASE+'mp4-muxer.js');
@@ -315,24 +342,19 @@ function phoneShare(p){
  var q;try{q=navigator.share(d)}catch(e){q=Promise.reject(e)}
  q.then(function(){busy=false;if(cur===c)after()},function(e){busy=false;if(cur!==c)return;if(e&&e.name==='AbortError')return after();keep()});
 }
-/* Компьютер: системное меню со всеми файлами, если браузер умеет, иначе файлы скачиваются, а текст копируется.
-   В буфер обмена браузер видео не кладёт. */
+/* Компьютер: одно нажатие, без системного меню.
+   Картинки: обе карточки одним изображением и текст со ссылкой сразу в буфере, остаётся вставить.
+   Видео: файлы видео браузер в буфер не кладёт, поэтому они сами сохраняются, а текст копируется. */
 function desktopShare(p){
- var c=cur,d={files:outputs(p),text:caption()};
- if(!can(d))return download(p);
- busy=true;copyText();
- var q;try{q=navigator.share(d)}catch(e){q=Promise.reject(e)}
- q.then(function(){busy=false},function(e){busy=false;if(cur!==c)return;
-  if(e&&e.name==='AbortError')toast('Текст и ссылка скопированы',['Скачать файлы',function(){download(p)}],9000);else download(p)});
-}
-function download(p){
- busy=true;var c=cur;
- (p.video?copyText().then(function(ok){return ok?'text':''}):copyAll(p)).then(function(how){
-  if(cur===c)label(how?'Скопировано':'Скачивается…');
-  return saveBoth(p).then(function(ok){busy=false;if(cur!==c)return;
-   var one=c.single||outputs(p).length<2;
-   toast((ok?(p.video?(one?'Видео скачано. ':'Открытка и видео скачаны. '):one?'Карточка скачана. ':'Обе карточки скачаны. '):'')+(how==='all'?'Вставь в чат '+(c.single?'картинку':'картинки')+', а текст со ссылкой — отдельно':how==='text'?(p.video?'Перетащи видео в чат, текст и ссылка уже скопированы':'Текст и ссылка скопированы'):''),how==='all'||!how,9000);
-   setTimeout(function(){if(cur===c)label('Поделиться')},3200)})
+ busy=true;var c=cur,vids=!!p.video,one=outputs(p).length<2;
+ function done(btn,t){busy=false;if(cur!==c)return;label(btn);toast(t,null,7000);setTimeout(function(){if(cur===c&&!busy)label('Поделиться')},3200)}
+ (vids?copyText().then(function(ok){return ok?'text':''}):copyAll(p)).then(function(how){
+  if(how==='all')return done('Скопировано',(one?'Картинка':'Обе картинки')+' и текст со ссылкой скопированы. Вставь в чат');
+  if(cur===c)label('Скачивается…');
+  var txt=how?', текст со ссылкой скопирован':'';
+  return saveBoth(p).then(function(ok){
+   if(!ok)return done('Поделиться',how?'Текст и ссылка скопированы, файлы сохранить не получилось':'Браузер не дал скопировать');
+   done(how?'Скачано и скопировано':'Скачано',(vids?(one?'Видео скачано':'Оба видео скачаны'):one?'Картинка скачана':'Обе карточки скачаны')+txt)});
  }).catch(function(){busy=false;label('Поделиться')});
 }
 
@@ -345,7 +367,7 @@ var GiftRec=window.GiftRec={
  start:function(draw,o){
   o=o||{};var c=o.source||canvas(OUT_W,OUT_H),x=c.getContext('2d'),mime=this.mime();
   if(!mime||!c.captureStream)return null;
-  var rec,chunks=[];try{rec=new MediaRecorder(c.captureStream(o.fps||30),{mimeType:mime,videoBitsPerSecond:9e6})}catch(e){return null}
+  var rec,chunks=[];try{rec=new MediaRecorder(c.captureStream(o.fps||30),{mimeType:mime,videoBitsPerSecond:20e6})}catch(e){return null}
   rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
   // запись начинается с первого готового кадра, чтобы видео не открывалось пустым
   return {canvas:c,frame:function(){draw(x,OUT_W,OUT_H);if(rec.state==='inactive'&&!this.on){this.on=true;rec.start(200)}},
@@ -365,7 +387,7 @@ var GiftCam=window.GiftCam={
   if(!nav.mediaDevices||!nav.mediaDevices.getUserMedia){var e=new Error('no mediaDevices');e.name='Insecure';return Promise.reject(e)}
   // после разрешения превью перезагружает страницу: запоминаем игру, чтобы вернуться в неё
   if(host)try{host.sessionStorage.setItem('gift-cam',document.body.dataset.game+' '+Date.now())}catch(e){}
-  return nav.mediaDevices.getUserMedia(c).then(function(s){if(host)try{host.sessionStorage.removeItem('gift-cam')}catch(e){}return s},
+  return nav.mediaDevices.getUserMedia(c).then(function(s){if(host)try{host.sessionStorage.removeItem('gift-cam')}catch(e){}streams.push(s);return s},
    function(e){ // камера без нужного режима: берём любую
     if(e&&e.name==='OverconstrainedError')return nav.mediaDevices.getUserMedia({video:true,audio:false});throw e})},
  /* почему камеры нет и что делать; остаётся на экране, пока человек не попробует ещё раз */

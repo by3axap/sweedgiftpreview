@@ -14,6 +14,8 @@ var WHEEL_LENGTH=2400,TOUCH_LENGTH=560; // пальцем хватает одн�
 var OPEN_FROM=.26,OPEN_TO=1;
 var FLAPS={Hinge_front:-20,Hinge_back:10,Hinge_side_l:-14,Hinge_side_r:-24};
 
+// телефон: меньше памяти на текстуры и тени, иначе Safari начинает подвисать и отключает 3D в играх
+var PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600;
 var canvas=document.getElementById('gl');
 var R=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
 R.setPixelRatio(Math.min(devicePixelRatio||1,2));
@@ -62,8 +64,8 @@ var hemi=new THREE.HemisphereLight(0xcfe0ff, 0x9fb6dc, .55);S.add(hemi);
 var sun=new THREE.DirectionalLight(0xffe7c2, 2.45);
 sun.position.set(-2.75, 2.15, 1.05);
 sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-sun.shadow.radius=3.5;
+sun.shadow.mapSize.setScalar(PHONE?1024:2048);
+sun.shadow.radius=PHONE?1.8:3.5;
 sun.shadow.bias=-.0004;
 sun.shadow.normalBias=.004;
 var sc=sun.shadow.camera;
@@ -253,7 +255,7 @@ function loadCandies(){
  var total=CANDY_ORDER.length,first=CANDY_ORDER[0];
  CANDY_ORDER.forEach(function(id){
   if(id===first)return; // первая уже здесь: на ней заранее собран шейдер конфет
-  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261223gh12';
+  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261224gh14';
   s.onload=s.onerror=function(){arrived[id]=true;s.remove()};
   document.body.appendChild(s);
  });
@@ -274,7 +276,9 @@ function pendingCandies(){ // уже скачаны, но ещё не разоб
 function unpack(map,done){
  var img=map&&map.image;
  if(!img||!window.createImageBitmap||!(img instanceof HTMLImageElement)){done();return}
- createImageBitmap(img,{premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(function(b){map.image=b;map.needsUpdate=true;done()},done);
+ createImageBitmap(img,{premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(function(b){
+  if(PHONE&&b.width>1024){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(b.height*1024/b.width);var x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(b,0,0,c.width,c.height);b.close();b=c}
+  map.image=b;map.needsUpdate=true;done()},done);
 }
 function parseCandy(idx,done){
   var total=CANDY_ORDER.length,id=CANDY_ORDER[idx],data=window.CANDY_MODELS||{},b64=data[id];delete data[id];
@@ -533,6 +537,8 @@ function placeCamera(t){
  cam.rotation.set(-pitch,yaw,END.roll*t,'YXZ');
 }
 function resize(){
+ if(paused&&PHONE)return;
+ force=3;
  var w=innerWidth,h=innerHeight,L=window.giftLayout(),k=L.u*L.s;
  R.setSize(w,h,false);
  cam.setViewOffset(1920*k,1080*k,-(L.ox+L.tx*L.u),-(L.oy+L.ty*L.u),w,h);
@@ -545,30 +551,21 @@ addEventListener('resize',function(){resize();draw(0)});
 var fc=document.createElement('canvas');fc.width=fc.height=64;var fx=fc.getContext('2d'),fg=fx.createRadialGradient(32,32,1,32,32,31);
 fg.addColorStop(0,'rgba(255,255,255,1)');fg.addColorStop(.3,'rgba(255,255,255,.85)');fg.addColorStop(1,'rgba(255,255,255,0)');
 fx.fillStyle=fg;fx.fillRect(0,0,64,64);var flakeTex=new THREE.CanvasTexture(fc);
-var fall=[];
-function makeFall(count,px,opacity,speed,depth){
- var g=new THREE.BufferGeometry(),p=new Float32Array(count*3),d=[];
- for(var i=0;i<count;i++)d.push({x:Math.random()*2-1,y:Math.random()*2-1,v:speed*(.7+Math.random()*.6),ph:Math.random()*6.28,f:.4+Math.random()*.8});
- g.setAttribute('position',new THREE.BufferAttribute(p,3));
- var m=new THREE.PointsMaterial({color:0xffffff,map:flakeTex,size:px,sizeAttenuation:false,transparent:true,opacity:opacity,depthWrite:false,depthTest:false,toneMapped:false});
- var o=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=5;cam.add(o);
- fall.push({o:o,p:p,d:d,depth:depth,x0:0,y0:0,hw:1,hh:1,px:px});
+// Падающий снег рисуется на своём лёгком холсте: большая 3D-сцена под ним может не перерисовываться
+var snowC=document.getElementById('snow'),snowX=snowC.getContext('2d'),fall=[];
+function makeFall(count,px,opacity,speed){
+ for(var i=0,d=[];i<count;i++)d.push({x:Math.random()*2-1,y:Math.random()*2-1,v:speed*(.7+Math.random()*.6),ph:Math.random()*6.28,f:.4+Math.random()*.8});
+ fall.push({d:d,px:px,a:opacity});
 }
-makeFall(150,5,.75,.085,1.2);makeFall(46,10,.6,.13,1);
-function fitFlakes(){
- var inv=new THREE.Matrix4().copy(cam.projectionMatrixInverse),a=new THREE.Vector3(),b=new THREE.Vector3();
- fall.forEach(function(l){
-  a.set(-1,-1,0).applyMatrix4(inv);b.set(1,1,0).applyMatrix4(inv);
-  a.multiplyScalar(-l.depth/a.z);b.multiplyScalar(-l.depth/b.z);
-  l.x0=(a.x+b.x)/2;l.y0=(a.y+b.y)/2;l.hw=(b.x-a.x)/2*1.05;l.hh=(b.y-a.y)/2*1.05;
-  l.o.material.size=l.px*R.getPixelRatio();
- });
-}
+makeFall(150,5,.75,.085);makeFall(46,10,.6,.13);
+var snowK=1;
+function fitFlakes(){snowK=Math.min(devicePixelRatio||1,1.5);snowC.width=innerWidth*snowK;snowC.height=innerHeight*snowK}
 function stepFall(dt,t){
+ var w=snowC.width,h=snowC.height;snowX.clearRect(0,0,w,h);
  fall.forEach(function(l){
+  var q=l.px*snowK;snowX.globalAlpha=l.a;
   for(var i=0;i<l.d.length;i++){var f=l.d[i];f.y-=f.v*dt*2;if(f.y<-1){f.y=1;f.x=Math.random()*2-1}
-   l.p[i*3]=l.x0+(f.x+Math.sin(t*f.f+f.ph)*.015)*l.hw;l.p[i*3+1]=l.y0+f.y*l.hh;l.p[i*3+2]=-l.depth}
-  l.o.geometry.attributes.position.needsUpdate=true;
+   snowX.drawImage(fc,((f.x+Math.sin(t*f.f+f.ph)*.015)*1.05+1)*.5*w-q/2,(1-f.y*1.05)*.5*h-q/2,q,q)}
  });
 }
 var PN=170,pg=new THREE.BufferGeometry(),pp=new Float32Array(PN*3),pv=[];
@@ -594,7 +591,9 @@ var cDayFog=new THREE.Color(0xf4f2ee),cNightFog=new THREE.Color(0x13213e);
 API.setNight=function(v){nightTarget=v?1:0};
 API.progress=function(){return current};
 API.introDone=function(){return introDone};
-API.setPaused=function(v){if(paused&&!v){last=now();paused=false;requestAnimationFrame(loop)}else paused=v};
+API.setPaused=function(v){if(paused===v)return;if(paused&&!v){last=now();paused=false;requestAnimationFrame(loop)}else paused=v;
+ if(PHONE&&v){R.setSize(2,2,false);R2.setSize(2,2,false);snowC.width=snowC.height=2} // пока открыта игра, память сцены нужна ей
+ else if(PHONE&&!v&&ready){resize();force=3;draw(0)}};
 function push(d){
  if(!introDone||document.body.classList.contains('modal-open'))return;
  if(!isMobileMode()&&target>=.99&&d>0){
@@ -705,10 +704,16 @@ function applyNight(n){
  cabinGlow.material.opacity=0.62*n;
  for(var i=0;i<envMats.length;i++)envMats[i].emissive.setRGB(mix(0.03,0.008,n),mix(0.04,0.014,n),mix(0.06,0.032,n));
 }
-var shadowKey='';
+var shadowKey='',sceneKey='',force=3; // force: сколько кадров рисовать в любом случае
 function draw(dt){if(!ready)return;stepFall(dt,clock);pose();
- var key=[drop.visible,drop.position.y,drop.rotation.x,drop.rotation.z,lastOpen,nightVal].join();if(key!==shadowKey){shadowKey=key;R.shadowMap.needsUpdate=true}
- stepCandies(dt);applyNight(nightVal);R.render(S,cam);if(orbitGroup.visible){cam2.position.copy(cam.position);cam2.rotation.copy(cam.rotation);cam2.updateMatrixWorld();R2.render(S2,cam2);r2Cleared=false;}else if(!r2Cleared){R2.clear();r2Cleared=true;}}
+ var key=[drop.visible,drop.position.y,drop.rotation.x,drop.rotation.z,lastOpen,nightVal].join();
+ var full=[key,current,nightVal>0?clock:0,puff.visible?clock:0,snowU.uHit.value].join();
+ if(key!==shadowKey){shadowKey=key;R.shadowMap.needsUpdate=true}
+ stepCandies(dt);applyNight(nightVal);
+ // коробка и пейзаж рисуются, только пока что-то движется; дальше кадр просто остаётся на экране
+ if(full!==sceneKey||force>0){sceneKey=full;if(force>0)force--;R.render(S,cam)}
+ if(orbitGroup.visible){cam2.position.copy(cam.position);cam2.rotation.copy(cam.rotation);cam2.updateMatrixWorld();R2.render(S2,cam2);r2Cleared=false;}else if(!r2Cleared){R2.clear();r2Cleared=true;}}
+document.addEventListener('visibilitychange',function(){force=3});
 function loop(){
  if(paused||API.manual)return;requestAnimationFrame(loop);
  var t=now(),dt=Math.min(.05,t-last);last=t;clock+=dt;

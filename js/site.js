@@ -127,6 +127,27 @@ if(tipBtn)tipBtn.addEventListener('click',function(e){e.stopPropagation();if(act
 document.addEventListener('click',function(e){if(tip&&!tip.contains(e.target)&&e.target!==glCanvas)hideTip(true)});
 addEventListener('resize',function(){if(activeId)placeById(activeId)});
 
+// ---------- айфон: размеры страницы возвращаются сами ----------
+// Safari увеличивает страницу при вводе текста и щипке, сдвигает её под клавиатуру и не всегда сообщает
+// новый размер после системного меню. Здесь масштаб возвращается к обычному, а вёрстка считается заново.
+var meta=document.querySelector('meta[name=viewport]'),metaText=meta.content,seenW=innerWidth,seenH=innerHeight,zoomTry=0;
+addEventListener('resize',function(){seenW=innerWidth;seenH=innerHeight});
+function settle(){
+ var a=document.activeElement,v=window.visualViewport,playing=app&&app.classList.contains('on');
+ if(!playing&&a&&a!==body&&a.blur&&a.tagName==='IFRAME')a.blur();
+ if(!playing&&(scrollX||scrollY||document.documentElement.scrollTop||body.scrollTop)){scrollTo(0,0);document.documentElement.scrollTop=body.scrollTop=0}
+ if(v&&v.scale>1.01&&!playing&&zoomTry<6){ // новое значение meta заставляет Safari пересчитать масштаб
+  zoomTry++;meta.content=metaText+', minimum-scale=1'+(zoomTry%2?'':'.0');
+  setTimeout(function(){meta.content=metaText;settle()},260);return}
+ if(v&&v.scale<=1.01)zoomTry=0;
+ if(innerWidth!==seenW||innerHeight!==seenH)dispatchEvent(new Event('resize'));
+}
+['focus','pageshow','orientationchange'].forEach(function(n){addEventListener(n,function(){setTimeout(settle,120);setTimeout(settle,700)})});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){setTimeout(settle,120);setTimeout(settle,700)}});
+if(window.visualViewport){var vt=0;visualViewport.addEventListener('resize',function(){clearTimeout(vt);vt=setTimeout(settle,250)})}
+document.addEventListener('gesturestart',function(e){e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
+
 // ---------- игра на весь экран ----------
 var WAIT={santa:1,sibir:1},ready=false; // игры с долгой загрузкой 3D
 var app=$('app'),closeBtn=$('appClose'),frame=null,cleanup=null,pauseTimer=null;
@@ -147,7 +168,7 @@ function openGame(id){
   f.classList.add('ready');f.contentWindow.postMessage('gift:go','*');
   if(app.classList.contains('on')){f.focus();try{f.contentWindow.focus()}catch(e){}}
  })()};
- f.src=c.dataset.app+'?v=20261224end11';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
+ f.src=c.dataset.app+'?v=20261224end12';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
  app.setAttribute('aria-label',c.dataset.title);app.setAttribute('aria-hidden','false');
  hideTip(true);body.classList.add('modal-open');
  app.offsetWidth;app.classList.add('on');
@@ -164,6 +185,8 @@ setTimeout(function(){try{var v=(sessionStorage.getItem('gift-cam')||'').split('
 function closeGame(){
  if(!app||!app.classList.contains('on'))return;
  clearTimeout(pauseTimer);scene.setPaused(false);
+ if(frame)try{frame.contentWindow.postMessage('gift:blur','*')}catch(e){}
+ [0,350,900,1600].forEach(function(t){setTimeout(settle,t)});
  setHash('');app.classList.remove('on');app.setAttribute('aria-hidden','true');body.classList.remove('modal-open');
  var f=frame;setTimeout(function(){try{f.contentWindow.postMessage('gift:bye','*')}catch(e){}},460); // игра отдаёт видеопамять и камеру
  cleanup=setTimeout(function(){if(f)f.remove();if(frame===f)frame=null},620);

@@ -104,3 +104,7 @@
 /* камера и поиск лица: кот на салатовой карточке */
 .scan-pill.scan-pill{inset:-1px;width:auto;height:auto;transform:none;padding:0;border-radius:0;font-size:0;background:#34f500 url(../../img/preloader.webp) center/min(220px,52vw) auto no-repeat}
 .scan-pill.scan-pill::after{display:none}
+
+/* телефон: при шрифте меньше 16px Safari увеличивает всю страницу, когда касаешься поля ввода */
+html{touch-action:manipulation}
+@media (pointer:coarse){input:not([type=range]):not([type=color]):not([type=file]),textarea,[contenteditable]{font-size:16px!important}}

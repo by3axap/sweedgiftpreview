@@ -197,9 +197,9 @@ canvas#poster{
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end11">
-<script src="shared/gift-end.js?v=20261224end11"></script>
-<script src="shared/marquee.js?v=20261224end11"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end12">
+<script src="shared/gift-end.js?v=20261224end12"></script>
+<script src="shared/marquee.js?v=20261224end12"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -448,7 +448,7 @@ function drawPoster(w,h,o){
   g.save();g.translate(0,my+mh);g.scale(1,-1);
   if(mouth.complete&&mouth.naturalWidth)g.drawImage(mouth,0,0,mw,mh);
   g.restore();
-  if(eyes.complete&&eyes.naturalWidth)g.drawImage(eyes,(W-ew)/2,ey,ew,ew);
+  if(eyes.complete&&eyes.naturalWidth)g.drawImage(eyes,(W-ew)/2,Math.max(6,ey-30),ew,ew);
 
   g.fillStyle='#000000';g.textAlign='center';g.textBaseline='middle';
   const lines=['С НОВЫМ','ГОДОМ','2027'];

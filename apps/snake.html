@@ -7,6 +7,7 @@
 <style>
 :root{
   --fw:320px;
+  --logo:clamp(38px,18.2vw,310px);
   --fh:569px;
   --st:env(safe-area-inset-top,0px);
   --sb:env(safe-area-inset-bottom,0px);
@@ -194,12 +195,27 @@ canvas#poster{
   .end-btn{font-size:13px;padding:0 10px;height:44px}
   .end-actions{height:44px}
 }
+
+@media (max-width:768px),(pointer:coarse){:root{--logo:clamp(34px,17.2vw,150px)}}
+@media (pointer:coarse) and (orientation:landscape){:root{--logo:min(17.2vw,32vh)}}
+/* SNAAAAKE с анимацией ровно посередине страницы, правила под ней */
+.intro-logo{top:0;bottom:0;align-items:center;padding:0 1vw;font-size:var(--logo)}
+.intro{bottom:0;padding:0;justify-content:flex-start}
+.intro-center{margin-top:calc(50vh + var(--logo)*.5);margin-top:calc(50dvh + var(--logo)*.5)}
+@media (orientation:portrait){.intro-center{margin-top:calc(50vh + var(--logo)*.72);margin-top:calc(50dvh + var(--logo)*.72)}}
+/* очки в правом верхнем углу, в одну линию с крестиком; ниже прошлый рекорд */
+.score-hud{top:calc(var(--st) + 16px);left:auto;right:16px;transform:none;text-align:right;line-height:44px}
+.in-site .score-hud{right:74px}
+.score-hud span{display:block}
+#hi{line-height:1;margin-top:-4px;opacity:.3}
+#hi:empty{display:none}
+@media (max-width:760px),(pointer:coarse){.score-hud{top:max(10px,var(--st));right:10px}.in-site .score-hud{right:64px}}
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end12">
-<script src="shared/gift-end.js?v=20261224end12"></script>
-<script src="shared/marquee.js?v=20261224end12"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end14">
+<script src="shared/gift-end.js?v=20261224end14"></script>
+<script src="shared/marquee.js?v=20261224end14"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -209,7 +225,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 <style>*{font-synthesis:none}.dbtn svg,.mini-btn svg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}@media(hover:hover){.dbtn:hover svg,.mini-btn:hover svg{transform:scale(1.16)}}</style>
 </head>
 <body data-game="bounty">
-<div class="score-hud dim" id="topBar"><span id="sc">0</span></div>
+<div class="score-hud dim" id="topBar"><span id="sc">0</span><span id="hi"></span></div>
 <canvas id="c" width="960" height="540" tabindex="0" autofocus></canvas>
 
 <!-- Pause Overlay -->
@@ -243,7 +259,10 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 const cv=document.getElementById('c'),x=cv.getContext('2d');
 let S=30,NX=32,NY=18,DPR=2,lastDPR=0,viewW=960,viewH=540,offX=0,offY=0;
 let headSize=S*1.9,headAngle=Math.PI/2,chomp=0,crumbs=[],lastDraw=0,eyeRed=0,eyeVeins=0;
-let snake,prev,items,dir,next,turnQueue=[],food,foodCursor=0,score=0,hi=0,state='idle',timer,speed=130,lastTick=0,T=1;
+let snake,prev,items,dir,next,turnQueue=[],food,foodCursor=0,score=0,hi=loadBest(),state='idle',timer,speed=130,lastTick=0,T=1;
+// рекорд живёт в браузере; если хранилище закрыто, помним до закрытия страницы
+function loadBest(){try{return Math.max(0,parseInt(localStorage.getItem('snake-best'),10)||0)}catch(e){return 0}}
+function saveBest(){if(score<=hi)return;hi=score;try{localStorage.setItem('snake-best',hi)}catch(e){}}
 function syncLayout(){
   const vw=Math.max(240,window.innerWidth||960);
   const joy=document.getElementById('joy');
@@ -320,6 +339,7 @@ function reset(){
   items=[null];
   dir={x:1,y:0};next=dir;turnQueue=[];score=0;foodCursor=0;headSize=S*1.9;headAngle=Math.PI/2;chomp=0;crumbs=[];eyeRed=0;eyeVeins=0;speed=130;food=null;place();T=1;
   document.getElementById('sc').textContent=0;
+  document.getElementById('hi').textContent=hi||''; // рекорд прошлых игр, по ходу игры не меняется
 }
 function showToast(msg){
   const t=document.getElementById('toast');
@@ -470,7 +490,7 @@ function drawPoster(w,h,o){
 }
 function over(){
   state='over';clearInterval(timer);
-  if(score>hi)hi=score;
+  saveBest();
   updateStoryFrameSize();
   planPoster();
   document.getElementById('ov').style.display='none';
@@ -490,7 +510,7 @@ function tick(){
   if(snake.some((s,i)=>i<snake.length-1&&s.x===h.x&&s.y===h.y)){T=1;return over()}
   snake.unshift(h);
   if(food&&h.x===food.x&&h.y===food.y){
-    score++;document.getElementById('sc').textContent=score;
+    score++;document.getElementById('sc').textContent=score;saveBest();
     items.splice(1,0,{idx:food.idx,rot:food.rot});
     old.splice(1,0,{...old[0]});
     crunch((h.x+.5)*S+dir.x*headSize*.22,(h.y+.5)*S+dir.y*headSize*.22,food);

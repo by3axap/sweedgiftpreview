@@ -22,7 +22,8 @@
 .ge-dark .ge-bars i{background:rgba(0,0,0,.2)}
 .ge-dark .ge-bars b{background:#000}
 .ge-actions{display:flex;gap:var(--g-gap);height:var(--g-h)}
-.ge-btn{flex:1 1 0;min-width:0;height:var(--g-h);margin:0;padding:0 12px;border:0;border-radius:999px;font:600 15px/1 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.015em;white-space:nowrap;cursor:pointer;transition:transform .15s ease,filter .15s ease}
+.ge-btn{flex:1 1 0;min-width:0;height:var(--g-h);margin:0;padding:0 12px;border:0;border-radius:999px;font:600 15px/1 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.015em;white-space:nowrap;cursor:pointer;transition:transform .15s ease,filter .15s ease,min-width .25s ease}
+.ge-share[data-still]{min-width:192px}
 .ge-btn:active{transform:scale(.97)}
 .ge-btn:focus-visible{outline:2px solid #3748FF;outline-offset:2px}
 .ge-share{background:#000;color:#fff}

@@ -673,9 +673,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site .rec-badge{right:calc(72px + env(safe-area-inset-right,0px));top:calc(24px + env(safe-area-inset-top,0px))}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end12">
-<script src="shared/gift-end.js?v=20261224end12"></script>
-<script src="shared/marquee.js?v=20261224end12"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end14">
+<script src="shared/gift-end.js?v=20261224end14"></script>
+<script src="shared/marquee.js?v=20261224end14"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -1056,19 +1056,16 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   };
 
   var dlStrengthTimer = null;
-  var dlPosTimer = null;
+  var dlBack = null; // возврат букв: откуда начали и сколько прошло
 
   function triggerDoubleLogoMotion() {
     state.dlStrengthTarget = 1;
     state.dlPosStrengthTarget = 1;
     clearTimeout(dlStrengthTimer);
-    clearTimeout(dlPosTimer);
-    dlPosTimer = setTimeout(function () {
-      state.dlPosStrengthTarget = 0;
-    }, 1000);
     dlStrengthTimer = setTimeout(function () {
       state.dlStrengthTarget = 0;
-    }, 2000);
+      state.dlPosStrengthTarget = 0;
+    }, 300);
   }
 
   function updatePointerFromEvent(e) {
@@ -1918,8 +1915,17 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
     // Exact DoubleLogo exponential damp: O(a, b, 0.4, dt) = (a - b) * 0.4^(dt * 10) + b
     var dlFactor = Math.pow(0.4, dt * 10);
-    state.dlStrength = (state.dlStrength - state.dlStrengthTarget) * dlFactor + state.dlStrengthTarget;
-    state.dlPosStrength = (state.dlPosStrength - state.dlPosStrengthTarget) * dlFactor + state.dlPosStrengthTarget;
+    if (state.dlStrengthTarget) {
+      dlBack = null;
+      state.dlStrength = 1 - (1 - state.dlStrength) * dlFactor;
+      state.dlPosStrength = 1 - (1 - state.dlPosStrength) * dlFactor;
+    } else { // плавный разгон и плавная остановка за 0,75 с
+      if (!dlBack) dlBack = { t: 0, a: state.dlStrength, p: state.dlPosStrength };
+      dlBack.t = Math.min(1, dlBack.t + dt / 0.75);
+      var left = 1 - dlBack.t * dlBack.t * (3 - 2 * dlBack.t);
+      state.dlStrength = dlBack.a * left;
+      state.dlPosStrength = dlBack.p * left;
+    }
     state.dlMouseX = (state.dlMouseX - pointer.x) * dlFactor + pointer.x;
     state.dlMouseY = (state.dlMouseY - (1.0 - pointer.y)) * dlFactor + (1.0 - pointer.y);
 

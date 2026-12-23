@@ -406,9 +406,9 @@ html,body{
 .in-site .close-btn[hidden]{display:none}
 .in-site .close-btn svg{display:none}
 .in-site .close-btn::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end12">
-<script src="shared/gift-end.js?v=20261224end12"></script>
-<script src="shared/marquee.js?v=20261224end12"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end14">
+<script src="shared/gift-end.js?v=20261224end14"></script>
+<script src="shared/marquee.js?v=20261224end14"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -1566,7 +1566,7 @@ function openEnd(){
     single: true, // одна карточка: лицо, пожелание и 2027
     wish: deck[winnerIndex].wish, // то же пожелание, что выпало на карточке
     work: { render: drawWinner, bg: deck[winnerIndex].palette.cardBg, barBg: '#000' },
-    onAgain(){ if(!base || isAnimating) return; deck = generateDeck(); startMorphSequence(); },
+    onAgain(){ setAppState('dropzone'); },
     onClose(){ setAppState('dropzone'); }
   });
 }

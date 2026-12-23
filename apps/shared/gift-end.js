@@ -225,7 +225,7 @@ function close(){
  if(!cur)return;job++;cancelAnimationFrame(raf);vid.pause();vid.removeAttribute('src');vid.load();
  if(cur.url)URL.revokeObjectURL(cur.url);cur=null;root.classList.remove('open');root.hidden=true;tell('gift:end-off');
 }
-function label(t){btnShare.textContent=t}
+function label(t,still){btnShare.toggleAttribute('data-still',!!still);btnShare.textContent=t} // still: надпись не бежит под курсором
 var tt=0,toastDo=null;
 // btn: true даёт кнопку «Скопировать текст», [надпись, действие] даёт свою
 function toast(t,btn,ms){clearTimeout(tt);toastDo=btn&&btn[1]||null;toastEl.lastChild.textContent=btn&&btn[0]||'Скопировать текст';toastEl.classList.toggle('on',!!t);toastEl.firstChild.textContent=t||toastEl.firstChild.textContent;toastEl.lastChild.hidden=!btn;if(t)tt=setTimeout(function(){toastEl.classList.remove('on')},ms||4200)}
@@ -245,14 +245,11 @@ function prepare(id){
   var a=canvas(PIC_W,PIC_H),b=canvas(PIC_W,PIC_H);
   drawGreeting(a.getContext('2d'),PIC_W,PIC_H,c.game,{top:40,bottom:40});
   drawWork(b.getContext('2d'),PIC_W,PIC_H,c.work,{top:140,bottom:100});
-  var touch=isTouch(),both=null;
-  if(!touch){both=canvas(1644,1440);var q=both.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,1644,1440);
-   q.imageSmoothingQuality='high';q.drawImage(a,0,0,810,1440);q.drawImage(b,834,0,810,1440);p.a=a;p.b=b}
-  function free(x){if(touch)x.width=x.height=1;if(c.work.made)delete c.work.made[PIC_W+'x'+PIC_H]}
+  function free(x){x.width=x.height=1;if(c.work.made)delete c.work.made[PIC_W+'x'+PIC_H]}
   var one=c.single?Promise.resolve(null):toBlob(a);
-  return one.then(function(ra){free(a);return toBlob(b).then(function(rb){free(b);return both?toBlob(both).then(function(rc){return [ra,rb,rc]}):[ra,rb,rb]})}).then(function(r){
+  return one.then(function(ra){free(a);return toBlob(b).then(function(rb){free(b);return [ra,rb]})}).then(function(r){
    p.work=file(r[1],c.single?'otkrytka':'moya-rabota');
-   if(c.single)p.both=r[1];else{p.card=file(r[0],'otkrytka');p.both=r[2]}
+   if(!c.single)p.card=file(r[0],'otkrytka');
    if(c.work.video&&c.work.video.size)p.video=new File([c.work.video],name('video')+'.'+ext(c.work.video.type),{type:c.work.video.type.split(';')[0]});
    // всё, что на экране двигается, уходит видеофайлом: открытка с сердцем и живая карточка бильярда.
    // Файлы готовятся сразу, до нажатия: меню телефона открывается только прямо по тапу
@@ -300,15 +297,6 @@ function copyText(){var t=caption();
  try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(function(){return true},function(){return oldCopy(t)})}catch(e){}
  return Promise.resolve(oldCopy(t))}
 function oldCopy(t){try{var a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';root.appendChild(a);a.select();var ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}}
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
-function copyAll(p){ // обе картинки + текст со ссылкой одним буфером
- if(!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write))return copyText().then(function(ok){return ok?'text':''});
- var text=caption(),u=link();
- function small(c){var s=canvas(540,960);s.getContext('2d').drawImage(c,0,0,540,960);return s.toDataURL('image/jpeg',.9)}
- var html='<p>'+(cur.single?'':'<img src="'+small(p.a)+'" width="270"> ')+'<img src="'+small(p.b)+'" width="270"></p><p>'+esc(text.replace(u,'')).replace(/\n\n/g,'<br><br>')+'<a href="'+u+'">'+esc(u)+'</a></p>';
- var it;try{it=new ClipboardItem({'image/png':p.both,'text/plain':new Blob([text],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})}catch(e){return copyText().then(function(ok){return ok?'text':''})}
- return navigator.clipboard.write([it]).then(function(){return 'all'},function(){return copyText().then(function(ok){return ok?'text':''})});
-}
 var DL=null; // сохранение файлов в превью Claude
 (function(){try{var c=window.claude||(parent!==window&&parent.claude);if(c&&c.use)Promise.resolve(c.use('downloads')).then(function(d){DL=d},function(){})}catch(e){}})();
 function save(f){
@@ -322,6 +310,7 @@ var busy=false;
 function onShare(){
  if(busy||!cur)return;
  var p=cur.files,c=cur;
+ if(!isTouch())return desktopShare(p);
  if(p.ready)return send(p);
  busy=true;c.hold=true;label('Готовим…'); // карточка остаётся на экране до отправки
  p.done.then(function(){busy=false;if(cur!==c)return;label('Поделиться');
@@ -329,7 +318,7 @@ function onShare(){
   if(navigator.share&&navigator.userActivation&&!navigator.userActivation.isActive)toast('Готово, нажми «Поделиться» ещё раз');
   else send(p)});
 }
-function send(p){blur();if(!p.work)return toast('Не получилось подготовить карточку. Нажми «Еще раз»');if(isTouch())phoneShare(p);else desktopShare(p)}
+function send(p){blur();if(!p.work)return toast('Не получилось подготовить карточку. Нажми «Еще раз»');phoneShare(p)}
 function can(d){return !!navigator.share&&(!navigator.canShare||navigator.canShare(d))}
 /* Телефон: сразу системное меню. Уходит карточка, которая сейчас на экране: перелистнул на вторую, делишься второй.
    Пока меню открыто, карточки сами не листаются. Текст и ссылка всегда вместе с файлом. */
@@ -346,29 +335,17 @@ function phoneShare(p){
  var q;try{q=navigator.share(d)}catch(e){q=Promise.reject(e)}
  q.then(function(){busy=false;if(cur===c)after()},function(e){busy=false;if(cur!==c)return;if(e&&e.name==='AbortError')return after();keep()});
 }
-/* Компьютер, без системного меню. Картинки: обе карточки одним изображением и текст со ссылкой сразу в буфере.
-   Многие чаты берут из буфера что-то одно, поэтому следующее нажатие той же кнопки копирует текст отдельно.
-   Видео в буфер браузер не кладёт: файлы сами сохраняются, а текст копируется. */
+/* Компьютер: одно нажатие копирует текст со ссылкой и скачивает карточки отдельными файлами
+   (что двигается, то видео). Всё, что произошло, написано на самой кнопке, без плашек. */
 function desktopShare(p){
- if(cur.copyNext)return copyNext();
- busy=true;var c=cur,vids=!!p.video,one=outputs(p).length<2;
- function done(btn,t){busy=false;if(cur!==c)return;label(btn);toast(t,null,7000);setTimeout(function(){if(cur===c&&!busy)label('Поделиться')},3200)}
- (vids?copyText().then(function(ok){return ok?'text':''}):copyAll(p)).then(function(how){
-  function paste(){ // в буфере уже всё; следующее нажатие той же кнопки копирует текст отдельно
-   busy=false;if(cur!==c)return;c.copyNext=true;c.hold=true;label('Скопировать текст');
-   toast((one?'Картинка':'Картинки')+' и текст со ссылкой скопированы. Если чат вставил только '+(one?'картинку':'картинки')+', нажми «Скопировать текст»',null,12000)}
-  if(how==='all')return paste();
-  if(cur===c)label('Скачивается…');
-  var txt=how?', текст со ссылкой скопирован':'';
-  return saveBoth(p).then(function(ok){
-   if(!ok)return done('Поделиться',how?'Текст и ссылка скопированы, файлы сохранить не получилось':'Браузер не дал скопировать');
-   done(how?'Скачано и скопировано':'Скачано',(vids?(one?'Видео скачано':'Оба видео скачаны'):one?'Картинка скачана':'Обе карточки скачаны')+txt)});
- }).catch(function(){busy=false;label('Поделиться')});
+ var c=cur,copied=copyText(); // копируем сразу по нажатию, даже если файлы ещё готовятся
+ blur();busy=true;c.hold=true;if(!p.ready)label('Готовим…');
+ p.done.then(function(){return cur===c&&p.work?saveBoth(p):false}).then(function(saved){return copied.then(function(ok){
+  busy=false;if(cur!==c)return;
+  label(saved&&ok?'Скачано и скопировано':saved?'Скачано':ok?'Скопировано':'Не получилось',true);
+  setTimeout(function(){if(cur!==c||busy)return;c.hold=false;t0=performance.now();label('Поделиться')},3200)})})
+  .catch(function(){busy=false;if(cur===c){c.hold=false;label('Поделиться')}});
 }
-function copyNext(){var c=cur;busy=true;copyText().then(function(ok){busy=false;if(cur!==c)return;
- if(!ok)return toast('Браузер не дал скопировать. Нажми ещё раз');
- c.copyNext=false;label('Текст скопирован');toast('Текст и ссылка скопированы. Вставь в чат следом за картинкой',null,7000);
- setTimeout(function(){if(cur===c&&!c.copyNext&&!busy)label('Поделиться')},3200)})}
 
 /* ---------- запись анимации 9:16 ---------- */
 var GiftRec=window.GiftRec={

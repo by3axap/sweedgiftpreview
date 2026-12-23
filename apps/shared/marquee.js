@@ -119,7 +119,7 @@ function clear(){
 function start(b){
  cur=b;inflate(b,true);
  if(b.classList.contains('note-tag'))return; // у неё своя бегущая строка
- if(!build())clear();
+ if(!b.hasAttribute('data-still')&&!build())clear(); // короткий итог на кнопке не бежит
  // надпись сменилась под курсором («Поделиться» → «Готовлю…»): строка едет уже с новой
  watch=new MutationObserver(function(ms){
   if(ms.every(function(m){return m.type==='childList'&&[].every.call(m.addedNodes,ours)&&[].every.call(m.removedNodes,ours)}))return;

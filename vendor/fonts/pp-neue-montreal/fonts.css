@@ -1,0 +1,7 @@
+@font-face {
+  font-family: 'PP Neue Montreal';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./PPNeueMontreal-Regular.otf') format('opentype');
+}

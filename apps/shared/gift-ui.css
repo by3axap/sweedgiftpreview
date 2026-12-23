@@ -1,0 +1,120 @@
+/* Общий вид кнопок, нижних меню и закрывашек во всех играх.
+   --g-pad: отступ от краёв экрана, --g-h: высота кнопок и нижних меню. */
+:root{--g-pad:10px;--g-gap:8px;--g-h:48px;--g-bottom:max(var(--g-pad),env(safe-area-inset-bottom,0px))}
+
+/* ---------- подсказка, если камера недоступна ---------- */
+.cam-hint{position:absolute;left:18px;right:18px;bottom:22px;margin:0;text-align:center;text-wrap:balance;color:#1e1e1e;font:500 15px/1.3 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.01em}
+.cam-native{display:flex;align-items:center;justify-content:center;height:var(--g-h);margin-top:14px;border-radius:999px;background:#fff;font-weight:600;cursor:pointer}
+
+/* ---------- закрывашка ---------- */
+.ge{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:14px 16px;background:rgba(255,255,255,.22);
+ -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);opacity:0;transition:opacity .28s ease;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.ge *{box-sizing:border-box}
+.ge[hidden],.ge [hidden]{display:none!important}
+.ge.open{opacity:1}
+.ge-stack{position:relative;display:flex;flex-direction:column;gap:16px;transform:translateY(16px) scale(.97);transition:transform .34s cubic-bezier(.2,.9,.25,1)}
+.ge.open .ge-stack{transform:none}
+.ge-card{position:relative;overflow:hidden;border-radius:18px;cursor:pointer;touch-action:manipulation;box-shadow:0 24px 64px rgba(0,0,0,.18),0 4px 16px rgba(0,0,0,.08)}
+.ge-card canvas,.ge-card video{position:absolute;inset:0;width:100%;height:100%;display:block;border:0;border-radius:0}
+.ge-bars{position:absolute;left:5.6%;right:5.6%;top:10px;display:flex;gap:4px;pointer-events:none}
+.ge-bars i{flex:1;height:2px;border-radius:2px;background:rgba(255,255,255,.5);overflow:hidden}
+.ge-bars b{display:block;height:100%;border-radius:2px;background:#fff;transform:scaleX(0);transform-origin:0 50%}
+.ge-dark .ge-bars i{background:rgba(0,0,0,.2)}
+.ge-dark .ge-bars b{background:#000}
+.ge-actions{display:flex;gap:var(--g-gap);height:var(--g-h)}
+.ge-btn{flex:1 1 0;min-width:0;height:var(--g-h);margin:0;padding:0 12px;border:0;border-radius:999px;font:600 15px/1 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.015em;white-space:nowrap;cursor:pointer;transition:transform .15s ease,filter .15s ease}
+.ge-btn:active{transform:scale(.97)}
+.ge-btn:focus-visible{outline:2px solid #3748FF;outline-offset:2px}
+.ge-share{background:#000;color:#fff}
+.ge-again{background:#FFF700;color:#000}
+.ge-x{position:absolute;top:16px;right:16px;width:44px;height:44px;border:0;border-radius:50%;background:#000;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+.ge-x svg{width:14px;height:14px}
+.in-site .ge-x{display:none}                       /* внутри сайта крестик один, общий */
+.ge-toast{position:absolute;left:50%;top:18px;transform:translate(-50%,-14px);display:flex;align-items:center;gap:10px;max-width:calc(100% - 20px);padding:9px 10px 9px 16px;border-radius:22px;background:#000;color:#fff;
+ font:500 13px/1.25 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:3}
+.ge-toast.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.ge-toast button{flex:none;border:0;border-radius:999px;padding:8px 13px;background:#FFF700;color:#000;font:600 12.5px/1 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;cursor:pointer}
+.ge-card::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s ease}
+
+/* одна карточка: полоски не нужны; ge-plain — фон не размываем */
+.ge-one .ge-bars{display:none}
+.ge-one .ge-card{cursor:default}
+.ge-plain{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:none}
+.ge-plain .ge-stack{transition:none;transform:none}
+
+/* телефон: карточка на весь экран, кнопки поверх неё */
+.ge-m{padding:0;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+.ge-m .ge-stack{position:absolute;inset:0;display:block}
+.ge-m .ge-card{position:absolute;inset:0;border-radius:0;box-shadow:none}
+.ge-m .ge-actions{position:absolute;left:var(--g-pad);right:var(--g-pad);bottom:var(--g-bottom)}
+.ge-m .ge-sheet{left:var(--g-pad);right:var(--g-pad);bottom:calc(var(--g-bottom) + var(--g-h) + var(--g-gap))}
+.ge-m .ge-bars{top:9px}
+.ge-m .ge-toast{top:64px;width:max-content}
+@media (prefers-reduced-motion:reduce){.ge,.ge-stack{transition:none}}
+
+/* ---------- внутри сайта крестик один: свои крестики игр скрыты ---------- */
+.in-site .close-btn,.in-site .pick-close,.in-site #rs{display:none!important}
+.in-site .rec-badge{right:calc(72px + env(safe-area-inset-right,0px));top:calc(24px + env(safe-area-inset-top,0px))}
+
+/* ---------- телефон: одинаковые нижние меню и кнопки во всех играх ---------- */
+@media (max-width:680px),(orientation:portrait) and (max-width:900px){
+ /* меню-плашка: ширина, высота и отступы как у пары кнопок */
+ #dockWrap{left:var(--g-pad)!important;right:var(--g-pad);bottom:var(--g-bottom)!important;transform:none!important;width:auto;max-width:none!important;align-items:stretch!important}
+ #dock{display:flex!important;width:100%!important;max-width:none!important;height:var(--g-h);padding:5px!important;gap:2px!important;justify-content:space-between;background:#FFF700!important}
+ #dock .dbtn{flex:0 1 38px;min-width:0;width:38px;height:38px}
+ #dock .dbtn svg{width:20px;height:20px;flex:none}
+ #dock .effect-anchor{flex:0 0 auto}
+ #dock .dsep{margin:0 3px;height:20px}
+ #dock #save{flex:1 1 auto;height:38px;margin-left:3px;padding:0 14px;font:600 15px/1 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;justify-content:center}
+ [data-game=santa] #hint,[data-game=pchelka] #hint{bottom:calc(var(--g-bottom) + var(--g-h) + 10px)}
+
+ /* пара кнопок под рамкой: Суфле и Маска */
+ [data-game=sufle] .app,[data-game=maska] .app{padding:var(--g-pad) var(--g-pad) var(--g-bottom);gap:var(--g-gap);justify-content:flex-end}
+ [data-game=sufle] .stage,[data-game=maska] .stage-col{gap:var(--g-gap)}
+ [data-game=sufle] .actions,[data-game=maska] .actions{height:var(--g-h);gap:var(--g-gap)}
+ [data-game=sufle] .pill,[data-game=maska] .pill{height:var(--g-h);font-size:15px}
+ .pill-yellow{background:#FFF700}
+ .in-site[class] [data-game=maska] .card-tools{top:60px;right:11px}
+ .in-site[class] [data-game=maska] .settings-popover{top:102px}
+
+ /* Батончик: три кнопки после генерации */
+ [data-game=batonchik] #reveal-bar{left:var(--g-pad);right:var(--g-pad);bottom:var(--g-bottom);max-width:none;height:var(--g-h);padding:4px;gap:2px;transform:translateY(16px)}
+ [data-game=batonchik] #reveal-bar.visible{transform:none}
+ [data-game=batonchik] .act-btn{flex:1 1 0;min-width:0;height:100%;padding:0 6px;font-size:14px;font-weight:600;letter-spacing:-.02em}
+ [data-game=batonchik] #center-form{width:calc(100vw - 2*var(--g-pad))}
+
+ /* остальные экраны */
+ [data-game=mms] #layout{padding:max(14px,env(safe-area-inset-top,0px)) var(--g-pad) var(--g-bottom)}
+ [data-game=sibir] #pick{padding-left:var(--g-pad);padding-right:var(--g-pad);padding-bottom:calc(var(--g-bottom) + 6px)}
+ [data-game=sibir] #snd{right:var(--g-pad);bottom:var(--g-bottom)}
+}
+
+/* Грильяж: счётчик жизней не должен попадать под общий крестик */
+.in-site [data-game=sibir] #nv{margin-right:56px}
+
+/* ---------- прелоадер с котом: один на все загрузки ---------- */
+.cat-load{display:block;width:min(220px,52vw);height:auto;-webkit-user-drag:none}
+/* камера и поиск лица: кот на белой карточке */
+/* камера и поиск лица: кот на белой карточке */
+/* камера и поиск лица: кот на белой карточке */
+/* камера и поиск лица: кот на белой карточке */
+/* камера и поиск лица: кот на белой карточке */
+/* камера и поиск лица: кот на белой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+/* камера и поиск лица: кот на салатовой карточке */
+.scan-pill.scan-pill{inset:-1px;width:auto;height:auto;transform:none;padding:0;border-radius:0;font-size:0;background:#34f500 url(../../img/preloader.webp) center/min(220px,52vw) auto no-repeat}
+.scan-pill.scan-pill::after{display:none}

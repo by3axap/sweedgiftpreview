@@ -1,0 +1,1766 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Новогодняя открытка 2027</title>
+<script src="vendor/heic2any.min.js"></script>
+<script src="vendor/face-api.js"></script>
+<style>
+:root{
+  --bg:#ffffff;
+  --fg:#0b0b0d;
+  --drop-bg:#e7e8ea;
+  --yellow:#FFF700;
+  --black:#000000;
+  --ui-font:"PP Neue Montreal","Helvetica Neue",Helvetica,Arial,-apple-system,BlinkMacSystemFont,sans-serif;
+  --card-font:"PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fw:320px;
+  --fh:569px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  height:100%;
+  height:100dvh;
+  margin:0;
+  padding:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--ui-font);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+[hidden]{display:none!important}
+
+.app{
+  position:relative;
+  width:100%;
+  height:100%;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:16px;
+  padding:
+    max(18px,env(safe-area-inset-top,0px))
+    max(16px,env(safe-area-inset-right,0px))
+    max(18px,env(safe-area-inset-bottom,0px))
+    max(16px,env(safe-area-inset-left,0px));
+}
+
+/* ---------- Top-right close button ---------- */
+.close-btn{
+  position:fixed;
+  top:max(14px,env(safe-area-inset-top,0px));
+  right:max(14px,env(safe-area-inset-right,0px));
+  width:38px;
+  height:38px;
+  border-radius:999px;
+  border:0;
+  background:#000;
+  color:#fff;
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+  z-index:40;
+  padding:0;
+  transition:transform .16s ease,opacity .2s ease;
+}
+.close-btn:active{transform:scale(.94)}
+.close-btn:focus-visible{outline:2px solid #000;outline-offset:3px}
+.close-btn svg{width:16px;height:16px;stroke:#fff;stroke-width:2;stroke-linecap:round}
+
+/* ---------- Unified Stage (exact bounding box: card top -> buttons bottom) ---------- */
+.stage{
+  position:relative;
+  width:var(--fw);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:16px;
+  flex-shrink:0;
+}
+
+/* ---------- SINGLE UNIFIED 9:16 RECTANGLE FOR ALL STATES ---------- */
+.frame{
+  position:relative;
+  width:var(--fw);
+  height:var(--fh);
+  border-radius:18px;
+  overflow:hidden;
+  flex-shrink:0;
+  background:#ffffff;
+  box-shadow:none;
+  transform-origin:center center;
+  will-change:transform;
+}
+
+.view{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  transition:opacity .55s cubic-bezier(.4,0,.2,1);
+}
+.view.is-fading-out{
+  opacity:0;
+  pointer-events:none;
+}
+
+/* ---------- State 1: Stacked Preloader (covers exact top of card -> bottom of buttons) ---------- */
+.preloader-view{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  background:#ffffff;
+  z-index:20;
+  opacity:1;
+  transition:opacity .65s cubic-bezier(.22,1,.36,1);
+}
+.loader-tile{
+  flex:1 1 0;
+  min-height:0;
+  width:100%;
+  background:#ffffff;
+  border-radius:18px;
+  overflow:hidden;
+  position:relative;
+}
+.loader-tile canvas{
+  width:100%;
+  height:100%;
+  display:block;
+}
+
+/* ---------- State 2: Upload Dropzone (Slide 16_9 - 166.png) ---------- */
+.dropzone-view{
+  background:var(--drop-bg);
+  border:3px dashed #ffffff;
+  border-radius:18px;
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+  transition:background-color .16s ease,transform .16s ease;
+}
+.dropzone-view:hover{background:#dfe1e4}
+.dropzone-view.is-drag{
+  background:#FFF700;
+  border-color:#000000;
+}
+.avatar-ring{
+  width:64%;
+  aspect-ratio:1 / 1;
+  border-radius:999px;
+  border:2.5px dashed #ffffff;
+  position:relative;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  overflow:hidden;
+  pointer-events:none;
+}
+.avatar-ring svg{
+  width:100%;
+  height:100%;
+  display:block;
+}
+
+/* ---------- State 3: In-Frame Live Selfie Camera (zero shadows, exact same rectangle) ---------- */
+.camera-view{
+  background:#000000;
+  position:relative;
+}
+.camera-view video{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  transform:scaleX(-1);
+  display:block;
+}
+.camera-flash{
+  position:absolute;
+  inset:0;
+  background:#ffffff;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .18s ease;
+}
+.camera-flash.flash{opacity:0.88}
+
+/* ---------- State 4: Card Morphing & Result (Slide 16_9 - 168.jpg) ---------- */
+.card-view{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:#111;
+  user-select:none;
+}
+.card-face{
+  width:100%;
+  aspect-ratio:1 / 1;
+  position:relative;
+  flex-shrink:0;
+  overflow:hidden;
+  background:#000;
+}
+.card-face canvas{
+  width:100%;
+  height:100%;
+  display:block;
+}
+.card-body{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  position:relative;
+  overflow:hidden;
+}
+.wish-lines{
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  flex-shrink:0;
+  margin:0;
+  padding:0;
+}
+.wish-line{
+  font-family:var(--card-font);
+  font-weight:500;
+  letter-spacing:-0.015em;
+  display:block;
+  white-space:pre;
+  margin:0;
+}
+.wish-line.full{width:100%}
+.wish-line.last{width:auto;max-width:100%}
+.year-box{
+  flex:1;
+  min-height:0;
+  width:100%;
+  position:relative;
+  overflow:hidden;
+}
+.year-canvas{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+}
+
+/* ---------- Fast inline processing overlay inside the exact rectangle ---------- */
+.scan-pill{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  background:#000;
+  color:#fff;
+  font:600 13px/1 var(--ui-font);
+  padding:10px 16px;
+  border-radius:999px;
+  z-index:10;
+  pointer-events:none;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+}
+.scan-pill::after{
+  content:"";
+  width:12px;
+  height:12px;
+  border:2px solid #fff;
+  border-right-color:transparent;
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(1turn)}}
+
+/* ---------- Bottom Buttons (exact same width as --fw rectangle) ---------- */
+.actions{
+  width:var(--fw);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  flex-shrink:0;
+  height:48px;
+  transition:opacity .25s ease,transform .25s ease;
+}
+.actions.is-invisible{
+  opacity:0;
+  pointer-events:none;
+  transform:translateY(8px);
+}
+.pill{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:1 1 0;
+  min-width:0;
+  height:48px;
+  padding:0 12px;
+  border:0;
+  border-radius:999px;
+  font:600 14px/1 var(--ui-font);
+  letter-spacing:-0.015em;
+  white-space:nowrap;
+  cursor:pointer;
+  user-select:none;
+  overflow:hidden;
+  transition:transform .15s ease,filter .15s ease,opacity .15s ease;
+}
+.pill-black{background:var(--black);color:#fff}
+.pill-yellow{background:var(--yellow);color:#000}
+.pill:active{transform:scale(0.96)}
+.pill:focus-visible{outline:2px solid #000;outline-offset:2px}
+.pill:disabled{opacity:.45;cursor:default}
+
+/* ---------- Toast & Share Fallback Modal ---------- */
+.toast{
+  position:fixed;
+  left:50%;
+  top:max(14px,env(safe-area-inset-top,0px));
+  transform:translateX(-50%);
+  background:#000;
+  color:#fff;
+  font-size:13px;
+  font-weight:500;
+  padding:9px 16px;
+  border-radius:999px;
+  z-index:55;
+  white-space:nowrap;
+  max-width:calc(100vw - 32px);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  pointer-events:none;
+}
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.68);
+  display:grid;
+  place-items:center;
+  z-index:70;
+  padding:
+    max(16px,env(safe-area-inset-top,0px))
+    max(16px,env(safe-area-inset-right,0px))
+    max(16px,env(safe-area-inset-bottom,0px))
+    max(16px,env(safe-area-inset-left,0px));
+}
+.sheet{
+  background:#ffffff;
+  border-radius:24px;
+  padding:16px;
+  max-width:380px;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  max-height:100%;
+}
+.sheet img{
+  max-height:64dvh;
+  max-width:100%;
+  object-fit:contain;
+  border-radius:14px;
+  background:#000;
+}
+.sheet p{
+  margin:0;
+  font-size:12px;
+  color:#444;
+  text-align:center;
+  line-height:1.4;
+}
+.sheet-actions{
+  display:flex;
+  gap:8px;
+  width:100%;
+}
+.sheet-actions .pill{
+  height:46px;
+  text-decoration:none;
+}
+
+@media (max-width:360px){
+  .pill{font-size:13px;padding:0 10px;height:44px}
+  .actions{height:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  .actions,.dropzone-view{transition:none}
+  .scan-pill::after{animation:none}
+}
+</style>
+<style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
+.in-site .close-btn{left:max(16px,env(safe-area-inset-left,0px));right:auto;top:calc(16px + env(safe-area-inset-top,0px));width:44px;height:44px}
+.in-site .close-btn[hidden]{display:none}
+.in-site .close-btn svg{display:none}
+.in-site .close-btn::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
+<script src="shared/gift-end.js?v=20261223end8"></script>
+<script src="shared/marquee.js?v=20261223end8"></script>
+<script>
+if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
+ // Esc возвращает на главную, если сама игра не использовала его для своего окна
+ addEventListener('keydown',function(e){if(e.key==='Escape'){parent.postMessage('gift:close','*')}},true);}
+</script>
+<link rel="stylesheet" href="../vendor/fonts/pp-neue-montreal/fonts.css">
+<style>*{font-synthesis:none}.dbtn svg,.mini-btn svg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}@media(hover:hover){.dbtn:hover svg,.mini-btn:hover svg{transform:scale(1.16)}}</style>
+</head>
+<body data-game="sufle">
+
+<div class="app" id="app">
+  <button type="button" class="close-btn" id="closeBtn" aria-label="В начало" hidden>
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5"/>
+    </svg>
+  </button>
+
+  <!-- Unified Stage: exact width --fw and height from card top edge to buttons bottom edge -->
+  <div class="stage" id="stage">
+    <!-- 1. Stacked Preloader: spans top of card down to bottom of buttons -->
+    <div class="view preloader-view" id="viewPreloader">
+      <div class="loader-tile"><canvas id="glFace" width="720" height="720"></canvas></div>
+      <div class="loader-tile"><canvas id="glSufle" width="720" height="720"></canvas></div>
+    </div>
+
+    <!-- ONE Unified 9:16 Frame Shared by Dropzone, Live Camera & Result Card -->
+    <div class="frame" id="mainFrame">
+    <!-- 2. Dropzone / Upload Screen (Slide 16_9 - 166.png) -->
+    <div class="view dropzone-view" id="viewDropzone" role="button" tabindex="0" aria-label="Нажми или перетащи фото" hidden>
+      <div class="avatar-ring">
+        <svg viewBox="0 0 200 200" fill="#ffffff" aria-hidden="true">
+          <!-- Devil-horn silhouette matching Slide 16_9 - 166.png -->
+          <path d="M62 72 C58 55 58 38 62 24 C69 36 77 45 84 48 C89 46 95 45 100 45 C105 45 111 46 116 48 C123 45 131 36 138 24 C142 38 142 55 138 72 C142 79 144 88 144 97 C144 123 125 144 100 144 C75 144 56 123 56 97 C56 88 58 79 62 72 Z"/>
+          <path d="M22 200 C26 154 58 128 100 128 C142 128 174 154 178 200 Z"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 3. In-Frame Selfie Camera (exact same rectangle, zero shadow) -->
+    <div class="view camera-view" id="viewCamera" hidden>
+      <video id="camVideo" autoplay playsinline muted></video>
+      <div class="camera-flash" id="camFlash"></div>
+    </div>
+
+    <!-- 4. Live Morphing / Result Card -->
+    <div class="view card-view" id="viewCard" hidden>
+      <div class="card-face">
+        <canvas id="glLive"></canvas>
+      </div>
+      <div class="card-body">
+        <div class="wish-lines" id="wishLines"></div>
+        <div class="year-box"><canvas class="year-canvas" id="yearCanvas"></canvas></div>
+      </div>
+    </div>
+
+    <div class="scan-pill" id="scanPill" hidden>Сканирую</div>
+  </div>
+
+  <!-- ONE Unified Bottom Action Bar (identical width to the 9:16 rectangle) -->
+  <div class="actions is-invisible" id="actionsBar">
+    <button type="button" class="pill pill-black" id="btnPrimary">Сделать селфи</button>
+    <button type="button" class="pill pill-yellow" id="btnSecondary">Загрузить фото</button>
+  </div>
+  </div>
+
+  <input id="selfieInput" type="file" accept="image/*" capture="user" aria-label="Сделать селфи" hidden>
+  <input id="fileInput" type="file" accept="image/*,.heic,.heif,.avif,.webp,.tif,.tiff,.bmp" aria-label="Загрузить фото" hidden>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet">
+    <img id="outImg" alt="Открытка 2027">
+    <p>На телефоне удерживай картинку → «Сохранить». На компьютере нажми «Скачать PNG».</p>
+    <div class="sheet-actions">
+      <a class="pill pill-yellow" id="dlLink" download="postcard-2027-story.png" href="#">Скачать PNG</a>
+      <button type="button" class="pill pill-black" id="closeModal">Готово</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+
+/* ================= DOM ================= */
+const app = document.getElementById('app');
+const mainFrame = document.getElementById('mainFrame');
+const closeBtn = document.getElementById('closeBtn');
+const viewPreloader = document.getElementById('viewPreloader');
+const viewDropzone = document.getElementById('viewDropzone');
+const viewCamera = document.getElementById('viewCamera');
+const viewCard = document.getElementById('viewCard');
+const scanPill = document.getElementById('scanPill');
+
+const glFaceCanvas = document.getElementById('glFace');
+const glSufleCanvas = document.getElementById('glSufle');
+const camVideo = document.getElementById('camVideo');
+const camFlash = document.getElementById('camFlash');
+const glc = document.getElementById('glLive');
+const wishLinesEl = document.getElementById('wishLines');
+const yearCanvas = document.getElementById('yearCanvas');
+
+const actionsBar = document.getElementById('actionsBar');
+const btnPrimary = document.getElementById('btnPrimary');
+const btnSecondary = document.getElementById('btnSecondary');
+const selfieInput = document.getElementById('selfieInput');
+const fileInput = document.getElementById('fileInput');
+
+const toast = document.getElementById('toast');
+const modal = document.getElementById('modal');
+const outImg = document.getElementById('outImg');
+const dlLink = document.getElementById('dlLink');
+const closeModal = document.getElementById('closeModal');
+
+let appState = 'preloader'; // 'preloader' | 'dropzone' | 'camera' | 'card'
+let frameW = 320, frameH = 569;
+let camStream = null;
+let toastTimer = 0;
+
+function showToast(msg, ms = 3000){
+  clearTimeout(toastTimer);
+  if(!msg){ toast.hidden = true; return; }
+  toast.textContent = msg;
+  toast.hidden = false;
+  toastTimer = setTimeout(()=>{ toast.hidden = true; }, ms);
+}
+
+/* ================= Unified Exact 9:16 Sizing ================= */
+function updateFrameSize(){
+  const vw = window.innerWidth;
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const mob = window.innerWidth <= 680 || (vh > vw && vw <= 900);
+  const padX = mob ? 20 : 32;
+  const padY = mob ? 76 : 36 + 48 + 16; // поля + кнопки + зазор
+  const availW = Math.max(200, vw - padX);
+  const availH = Math.max(300, vh - padY);
+  const ratio = 16 / 9;
+  let h = availH;
+  let w = h / ratio;
+  if(w > availW){
+    w = availW;
+    h = w * ratio;
+  }
+  w = Math.min(w, 420);
+  h = w * ratio;
+  if(mob){ w = availW; h = availH; } // телефон: карточка почти на весь экран
+  frameW = Math.round(w);
+  frameH = Math.round(h);
+  document.documentElement.style.setProperty('--fw', frameW + 'px');
+  document.documentElement.style.setProperty('--fh', frameH + 'px');
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const totalStageH = frameH + (mob ? 8 : 16) + 48; // card height + gap + buttons height
+  const tileW = Math.max(1, Math.round(frameW * dpr));
+  const tileH = Math.max(1, Math.round((totalStageH - 6) / 2 * dpr));
+  if(glFaceCanvas.width !== tileW || glFaceCanvas.height !== tileH){
+    glFaceCanvas.width = tileW; glFaceCanvas.height = tileH;
+    glSufleCanvas.width = tileW; glSufleCanvas.height = tileH;
+  }
+  const faceSize = Math.max(1, Math.round(frameW * dpr));
+  if(glc.width !== faceSize || glc.height !== faceSize){
+    glc.width = faceSize; glc.height = faceSize;
+  }
+}
+
+/* ================= Single-Letter Balloon Engine (shared by FACE top & СУФЛЕ bottom) ================= */
+// Both words run the exact same single-letter balloon-inflate style!
+// FACE decelerates & straightens out first, СУФЛЕ follows right behind,
+// then a brief 0.40s gentle settle before smoothly fading out to the upload/selfie screen.
+const FACE_LETTERS = [
+  { text: 'F', duration: 0.58, fStart: [0.38, 0.30], fEnd: [0.64, 0.66], power: [3.5, 3.7] },
+  { text: 'A', duration: 0.58, fStart: [0.62, 0.32], fEnd: [0.36, 0.68], power: [3.6, 3.8] },
+  { text: 'C', duration: 0.58, fStart: [0.34, 0.44], fEnd: [0.66, 0.56], power: [3.7, 3.5] },
+  { text: 'E', duration: 0.95, fStart: [0.64, 0.46], fEnd: [0.42, 0.38], power: [3.6, 3.9] }
+];
+const SUFLE_LETTERS = [
+  { text: 'С', duration: 0.55, fStart: [0.64, 0.28], fEnd: [0.36, 0.68], power: [3.6, 3.8] },
+  { text: 'У', duration: 0.55, fStart: [0.64, 0.34], fEnd: [0.40, 0.66], power: [3.7, 3.9] },
+  { text: 'Ф', duration: 0.55, fStart: [0.34, 0.46], fEnd: [0.68, 0.54], power: [3.8, 3.6] },
+  { text: 'Л', duration: 0.55, fStart: [0.66, 0.48], fEnd: [0.36, 0.36], power: [3.7, 3.8] },
+  { text: 'Е', duration: 0.95, fStart: [0.40, 0.32], fEnd: [0.60, 0.62], power: [3.6, 4.0] }
+];
+const PRELOADER_SETTLE_TAIL = 0.55; // extra gentle easing tail after last letter
+const PRELOADER_FADE_START = SUFLE_LETTERS.reduce((a, b) => a + b.duration, 0) + 0.35;
+
+function buildLetterTexCanvas(letter){
+  const TEX = 1024;
+  const src = document.createElement('canvas');
+  src.width = TEX; src.height = TEX;
+  const sctx = src.getContext('2d', { willReadFrequently: true });
+  sctx.clearRect(0, 0, TEX, TEX);
+  sctx.fillStyle = '#ffffff';
+  sctx.strokeStyle = '#ffffff';
+  sctx.lineJoin = 'round';
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  sctx.font = '900 800px "Arial Black", "Helvetica Neue", "Inter", Impact, Arial, sans-serif';
+  sctx.lineWidth = 22;
+  sctx.strokeText(letter, TEX * 0.5, TEX * 0.53);
+  sctx.fillText(letter, TEX * 0.5, TEX * 0.53);
+
+  const img = sctx.getImageData(0, 0, TEX, TEX).data;
+  let minX = TEX, minY = TEX, maxX = 0, maxY = 0;
+  for(let y = 0; y < TEX; y += 2){
+    const row = y * TEX * 4;
+    for(let x = 0; x < TEX; x += 2){
+      if(img[row + x * 4 + 3] > 24){
+        if(x < minX) minX = x; if(x > maxX) maxX = x;
+        if(y < minY) minY = y; if(y > maxY) maxY = y;
+      }
+    }
+  }
+  if(maxX <= minX || maxY <= minY){ minX = 120; minY = 120; maxX = TEX - 120; maxY = TEX - 120; }
+
+  const out = document.createElement('canvas');
+  out.width = TEX; out.height = TEX;
+  const octx = out.getContext('2d');
+  octx.fillStyle = '#000000';
+  octx.fillRect(0, 0, TEX, TEX);
+  // Generous padding so edges never get flat-clipped
+  const pad = TEX * 0.085;
+  octx.drawImage(src, minX, minY, maxX - minX + 2, maxY - minY + 2, pad, pad, TEX - pad * 2, TEX - pad * 2);
+  return out;
+}
+
+function createBalloonRenderer(canvas, letters){
+  const gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  if(!gl){
+    const ctx = canvas.getContext('2d');
+    const glyphs = letters.map(l => buildLetterTexCanvas(l.text));
+    return (idx) => {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(glyphs[idx], 0, 0, canvas.width, canvas.height);
+    };
+  }
+  const vs = `attribute vec2 a_pos; varying vec2 v_uv; void main(){ v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+  const fs = `
+    precision highp float;
+    varying vec2 v_uv;
+    uniform sampler2D u_tex;
+    uniform float u_progress;
+    uniform float u_relax;
+    uniform vec2  u_fStart;
+    uniform vec2  u_fEnd;
+    uniform vec2  u_power;
+
+    float easeInOutCubic(float x){
+      return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5;
+    }
+    float balloon1D(float x, float c, float pwr, float linFloor){
+      float xc = clamp(x, 0.0, 1.0);
+      float cc = clamp(c, 0.08, 0.92);
+      if(xc < cc){
+        float t = (cc - xc) / cc;
+        return cc * (1.0 - mix(pow(t, pwr), t, linFloor));
+      } else {
+        float t = (xc - cc) / (1.0 - cc);
+        return cc + (1.0 - cc) * mix(pow(t, pwr), t, linFloor);
+      }
+    }
+    vec2 barrelSquare(vec2 uv, float amount){
+      vec2 p = uv * 2.0 - 1.0;
+      float r2 = dot(p, p) * 0.5;
+      return (p * (1.0 + amount * r2) / (1.0 + amount)) * 0.5 + 0.5;
+    }
+    void main(){
+      vec2 uvRaw = vec2(v_uv.x, 1.0 - v_uv.y);
+      vec2 uv = (uvRaw - 0.5) * 1.06 + 0.5;
+      float inFrame = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+      vec2 uvc = clamp(uv, 0.0, 1.0);
+
+      float w = clamp(1.0 - u_relax, 0.0, 1.0);
+      float e = easeInOutCubic(u_progress);
+      vec2 c = mix(u_fStart, u_fEnd, e);
+      float arc = sin(u_progress * 3.14159);
+      c += vec2(-0.12 * arc, 0.10 * sin(u_progress * 6.28318)) * w;
+      c = mix(vec2(0.5, 0.5), c, w);
+
+      vec2 q = barrelSquare(uvc, 0.30 * w);
+      vec2 d = q - c;
+      float r = length(d);
+      float radialPow = mix(0.32, 1.0, smoothstep(0.0, 0.88, r));
+      vec2 radialQ = c + d * mix(1.0, radialPow, 0.42 * w);
+
+      float pulse = 1.0 + 0.32 * sin(u_progress * 3.14159);
+      float pX = u_power.x * pulse;
+      float pY = u_power.y * pulse;
+      float enterKick = 1.0 - smoothstep(0.0, 0.15, u_progress);
+      float exitKick  = smoothstep(0.85, 1.0, u_progress) * w;
+      pX += enterKick * 1.2 - exitKick * 0.5;
+      pY += exitKick * 1.2 - enterKick * 0.5;
+
+      float effPX = mix(1.0, max(1.6, pX), w);
+      float effPY = mix(1.0, max(1.6, pY), w);
+
+      vec2 sampleUV;
+      sampleUV.x = balloon1D(radialQ.x, c.x, effPX, 0.06);
+      sampleUV.y = balloon1D(radialQ.y, c.y, effPY, 0.06);
+
+      float inside = inFrame * step(0.0, sampleUV.x) * step(sampleUV.x, 1.0)
+                   * step(0.0, sampleUV.y) * step(sampleUV.y, 1.0);
+      float rawInk = texture2D(u_tex, clamp(sampleUV, 0.0, 1.0)).r * inside;
+      float ink = smoothstep(0.44, 0.56, rawInk);
+      // Pure black letters on pure white rounded tile, zero black outer border
+      gl_FragColor = vec4(vec3(1.0 - ink), 1.0);
+    }
+  `;
+  const comp = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, comp(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+  const aPos = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  const u = {
+    tex: gl.getUniformLocation(prog, 'u_tex'),
+    progress: gl.getUniformLocation(prog, 'u_progress'),
+    relax: gl.getUniformLocation(prog, 'u_relax'),
+    fStart: gl.getUniformLocation(prog, 'u_fStart'),
+    fEnd: gl.getUniformLocation(prog, 'u_fEnd'),
+    power: gl.getUniformLocation(prog, 'u_power')
+  };
+  const texs = letters.map(item => {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buildLetterTexCanvas(item.text));
+    return tex;
+  });
+
+  return (idx, localProg, relax = 0) => {
+    const item = letters[idx];
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texs[idx]);
+    gl.uniform1i(u.tex, 0);
+    gl.uniform1f(u.progress, localProg);
+    gl.uniform1f(u.relax, relax);
+    gl.uniform2f(u.fStart, item.fStart[0], item.fStart[1]);
+    gl.uniform2f(u.fEnd, item.fEnd[0], item.fEnd[1]);
+    gl.uniform2f(u.power, item.power[0], item.power[1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  };
+}
+
+const renderFaceLetter = createBalloonRenderer(glFaceCanvas, FACE_LETTERS);
+const renderSufleLetter = createBalloonRenderer(glSufleCanvas, SUFLE_LETTERS);
+
+function easeOutQuart(x){
+  const u = Math.min(1, Math.max(0, x));
+  return 1 - Math.pow(1 - u, 4);
+}
+function easeOutCubic(x){
+  const u = Math.min(1, Math.max(0, x));
+  return 1 - Math.pow(1 - u, 3);
+}
+
+function getLetterState(letters, t){
+  const mt = Math.max(0, t);
+  let acc = 0;
+  for(let i = 0; i < letters.length - 1; i++){
+    if(mt < acc + letters[i].duration){
+      return { idx: i, prog: Math.min(1, Math.max(0, (mt - acc) / letters[i].duration)), relax: 0 };
+    }
+    acc += letters[i].duration;
+  }
+  // Last letter: preserve the balloon warp, just smoothly decelerate motion to a gentle stop
+  const last = letters[letters.length - 1];
+  const lastSpan = last.duration + PRELOADER_SETTLE_TAIL;
+  const raw = Math.min(1, Math.max(0, (mt - acc) / lastSpan));
+  const prog = easeOutQuart(raw);
+  const relax = easeOutCubic(raw) * 0.12;
+  return { idx: letters.length - 1, prog, relax };
+}
+
+let preloaderRaf = 0;
+function runPreloader(){
+  setAppState('preloader');
+  if(preloaderRaf) cancelAnimationFrame(preloaderRaf);
+  const t0 = performance.now();
+  let fadeStarted = false;
+  function frame(now){
+    const elapsed = (now - t0) / 1000;
+    const fSt = getLetterState(FACE_LETTERS, elapsed);
+    const sSt = getLetterState(SUFLE_LETTERS, elapsed);
+    renderFaceLetter(fSt.idx, fSt.prog, fSt.relax);
+    renderSufleLetter(sSt.idx, sSt.prog, sSt.relax);
+
+    if(!fadeStarted && elapsed >= PRELOADER_FADE_START){
+      fadeStarted = true;
+      transitionPreloaderToDropzone();
+    }
+    if(viewPreloader.hidden || (appState !== 'preloader' && !fadeStarted)){
+      preloaderRaf = 0;
+      return;
+    }
+    preloaderRaf = requestAnimationFrame(frame);
+  }
+  preloaderRaf = requestAnimationFrame(frame);
+}
+
+/* ================= Unified State Machine ================= */
+function stopCamera(){
+  if(camStream){
+    camStream.getTracks().forEach(t => t.stop());
+    camStream = null;
+  }
+  camVideo.srcObject = null;
+}
+
+let preloaderFadeTimer = 0;
+function transitionPreloaderToDropzone(){
+  if(preloaderFadeTimer) clearTimeout(preloaderFadeTimer);
+  appState = 'dropzone';
+  viewDropzone.hidden = false;
+  viewDropzone.classList.remove('is-fading-out');
+  btnPrimary.textContent = 'Сделать селфи';
+  btnSecondary.textContent = 'Загрузить фото';
+  actionsBar.classList.remove('is-invisible');
+  requestAnimationFrame(() => {
+    viewPreloader.classList.add('is-fading-out');
+  });
+  preloaderFadeTimer = setTimeout(() => {
+    preloaderFadeTimer = 0;
+    viewPreloader.hidden = true;
+    viewPreloader.classList.remove('is-fading-out');
+  }, 680);
+}
+
+function setAppState(next){
+  if(preloaderFadeTimer){ clearTimeout(preloaderFadeTimer); preloaderFadeTimer = 0; }
+  viewPreloader.classList.remove('is-fading-out');
+  viewDropzone.classList.remove('is-fading-out');
+  appState = next;
+  if(next !== 'camera') stopCamera();
+  if(next !== 'card' && morphRaf){ cancelAnimationFrame(morphRaf); morphRaf = 0; isAnimating = false; }
+  if(next !== 'card') mainFrame.style.transform = 'scale(1)';
+
+  viewPreloader.hidden = next !== 'preloader';
+  viewDropzone.hidden = next !== 'dropzone';
+  viewCamera.hidden = next !== 'camera';
+  viewCard.hidden = next !== 'card';
+  scanPill.hidden = true;
+
+  if(next === 'preloader'){
+    closeBtn.hidden = true;
+    actionsBar.classList.add('is-invisible');
+  } else if(next === 'dropzone'){
+    closeBtn.hidden = true;
+    btnPrimary.textContent = 'Сделать селфи';
+    btnSecondary.textContent = 'Загрузить фото';
+    actionsBar.classList.remove('is-invisible');
+  } else if(next === 'camera'){
+    closeBtn.hidden = false;
+    btnPrimary.textContent = 'Сделать селфи';
+    btnSecondary.textContent = 'Еще раз';
+    actionsBar.classList.remove('is-invisible');
+  } else if(next === 'card'){
+    closeBtn.hidden = true;
+    btnPrimary.textContent = 'Поделиться';
+    btnSecondary.textContent = 'Еще раз';
+    actionsBar.classList.add('is-invisible');
+  }
+}
+
+/* ================= Card / Face UV Unwrap / Fast Optimization Engine ================= */
+const N = 48, NV = N + 1;
+const EXPORT_W = 1080, EXPORT_H = 1920;
+const DECK_SIZE = 14;
+const MORPH_MIN_SCALE = 0.92;
+
+let rest, pos, uvs, indices;
+let base = null, marks = null;
+let W = 0, H = 0, box = null;
+let faceModelsReady = null;
+let sourceOrig = null;
+
+let deck = [];
+let currentPalette = null;
+let currentWish = '';
+let winnerIndex = 0;
+let morphRaf = 0;
+let isAnimating = false;
+let lastWinnerDataUrl = null;
+let lastWinnerBlob = null;
+
+const tick = (ms = 16) => new Promise(r => setTimeout(r, ms));
+
+function hexToRgb(hex){ const n = parseInt(hex.slice(1), 16); return [(n>>16)&255, (n>>8)&255, n&255]; }
+function rgbToHex(r,g,b){ return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''); }
+function hslToRgb(h,s,l){
+  h = ((h%360)+360)%360; s /= 100; l /= 100;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => { const k = (n + h/30) % 12; return l - a * Math.max(-1, Math.min(k-3, 9-k, 1)); };
+  return [Math.round(f(0)*255), Math.round(f(8)*255), Math.round(f(4)*255)];
+}
+function relLum(rgb){ const f = c => { c/=255; return c<=0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); }; return 0.2126*f(rgb[0]) + 0.7152*f(rgb[1]) + 0.0722*f(rgb[2]); }
+function contrastRatio(c1,c2){ const l1 = relLum(c1), l2 = relLum(c2); return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); }
+function colorDist(c1,c2){ return Math.hypot(c1[0]-c2[0], c1[1]-c2[1], c1[2]-c2[2]); }
+
+const CURATED_PALETTES = [
+  {cardBg:'#a6ccd8', hlBg:'#be1e24', hlFg:'#ffffff', yearFg:'#ffff00'},
+  {cardBg:'#ff1fd3', hlBg:'#46fa1e', hlFg:'#120000', yearFg:'#ffff00'},
+  {cardBg:'#e8ff2a', hlBg:'#1616ff', hlFg:'#ffffff', yearFg:'#ff26b9'},
+  {cardBg:'#1b3cff', hlBg:'#ff3b1f', hlFg:'#ffffff', yearFg:'#e8ff2a'},
+  {cardBg:'#ff4d2e', hlBg:'#0e0e11', hlFg:'#e8ff3b', yearFg:'#ffffff'},
+  {cardBg:'#c8b8ff', hlBg:'#0f4c29', hlFg:'#e9ff70', yearFg:'#ff5e00'},
+  {cardBg:'#00d2a0', hlBg:'#2b0057', hlFg:'#ffd4eb', yearFg:'#ffff00'},
+  {cardBg:'#ff9ebb', hlBg:'#0a2472', hlFg:'#ffffff', yearFg:'#3dff3d'},
+  {cardBg:'#f4d35e', hlBg:'#1d1d24', hlFg:'#ffffff', yearFg:'#00e5ff'},
+  {cardBg:'#96b3ee', hlBg:'#14ff00', hlFg:'#000000', yearFg:'#14ff00'},
+  {cardBg:'#70e4ef', hlBg:'#6a040f', hlFg:'#ffffff', yearFg:'#ffdd00'},
+  {cardBg:'#b7f76a', hlBg:'#2100ff', hlFg:'#ffffff', yearFg:'#ff47d8'},
+];
+
+function randomAccessiblePalette(avoidCardBg){
+  if(Math.random() < 0.35){
+    const pool = CURATED_PALETTES.filter(p => p.cardBg !== avoidCardBg);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  const inkPool = ['#000000','#ffffff','#101014','#f8f8fa'];
+  for(let attempt = 0; attempt < 45; attempt++){
+    const bgH = Math.random() * 360;
+    const bgType = Math.random();
+    const bgS = bgType < 0.5 ? 68 + Math.random()*32 : 28 + Math.random()*32;
+    const bgL = bgType < 0.5 ? 48 + Math.random()*28 : 66 + Math.random()*18;
+    const cardRgb = hslToRgb(bgH, bgS, bgL);
+    const cardHex = rgbToHex(...cardRgb);
+    if(avoidCardBg && colorDist(cardRgb, hexToRgb(avoidCardBg)) < 85) continue;
+    const hlH = bgH + 100 + Math.random() * 160;
+    const hlS = 75 + Math.random() * 25;
+    const hlL = bgL > 56 ? 26 + Math.random()*24 : 44 + Math.random()*26;
+    const hlRgb = hslToRgb(hlH, hlS, hlL);
+    if(colorDist(cardRgb, hlRgb) < 130) continue;
+    const hlCandidates = inkPool.filter(c => contrastRatio(hlRgb, hexToRgb(c)) >= 4.5);
+    if(!hlCandidates.length) continue;
+    const yH = (bgH + 55 + Math.random() * 250) % 360;
+    const yRgb = hslToRgb(yH, 88 + Math.random() * 12, 52 + Math.random() * 20);
+    if(colorDist(cardRgb, yRgb) < 110) continue;
+    return { cardBg: cardHex, hlBg: rgbToHex(...hlRgb), hlFg: hlCandidates[0], yearFg: rgbToHex(...yRgb) };
+  }
+  return CURATED_PALETTES[Math.floor(Math.random() * CURATED_PALETTES.length)];
+}
+
+const WISHES = [
+  'Да, год нас немного потрепал. Но даже мятенький ты сладенький. В 2027-м желаем расслабить лицо, расправить плечи и твердо стоять на ногах!',
+  'Хорошо бы выдохнуть, почувствовать легкость и вспомнить, сколько всего тебе по силам. Пусть в 2027-м мнется только суфле, а у тебя все будет ровно.',
+  'Очень хотим, чтобы у такой сладкой суфлешки было поменьше поводов морщиться, и побольше — расплываться в улыбке. С Новым годом!',
+];
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+// Три пожелания от Tuman идут по кругу, чтобы не повторялись подряд
+let wishTurn = Math.floor(Math.random() * WISHES.length);
+function nextWish(){ return WISHES[wishTurn++ % WISHES.length]; }
+
+async function ensureFaceModels(){
+  if(faceModelsReady) return faceModelsReady;
+  faceModelsReady = (async()=>{
+    if(typeof faceapi === 'undefined') return false;
+    const MODEL_URL = new URL('vendor/face-api', location.href).href;
+    const load = () => Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+    ]);
+    try{
+      if(location.protocol !== 'file:'){
+        try{ await load(); return true; }catch(e){ console.warn('face-api: берём локальную копию моделей', e); }
+      }
+      // с диска (file://) fetch запрещён: модели лежат в обычном скрипте
+      await GiftCam.script('vendor/face-api/local.js');
+      const net = window.fetch;
+      window.fetch = async (u, o) => {
+        const f = window.FACE_LOCAL[String(u && u.url || u).split('/').pop()];
+        return f ? new Response(GiftCam.bytes(f)) : net.call(window, u, o);
+      };
+      faceapi.env.getEnv().fetch = window.fetch;
+      try{ await load(); }finally{ window.fetch = net; }
+      return true;
+    }catch(e){
+      console.warn('face-api load failed, fallback active:', e);
+      return false;
+    }
+  })();
+  return faceModelsReady;
+}
+
+function avgPts(pts){
+  let sx = 0, sy = 0;
+  for(const p of pts){ sx += p.x; sy += p.y; }
+  return {x: sx / pts.length, y: sy / pts.length};
+}
+
+function fallbackFindFace(src){
+  const S = 140, k = S / Math.max(src.width, src.height);
+  const w = Math.max(1, Math.round(src.width * k)), h = Math.max(1, Math.round(src.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(src, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h);
+  for(let i = 0; i < w * h; i++){
+    const r = d[i*4], g = d[i*4+1], b = d[i*4+2];
+    const Y = 0.299*r + 0.587*g + 0.114*b;
+    const Cr = (r-Y)*0.713 + 128, Cb = (b-Y)*0.564 + 128;
+    m[i] = (Cr>136 && Cr<175 && Cb>77 && Cb<128 && Y>45 && r>g) ? 1 : 0;
+  }
+  const lab = new Int32Array(w*h).fill(-1), comps = [], st = [];
+  for(let i = 0; i < w*h; i++){
+    if(!m[i] || lab[i] >= 0) continue;
+    const id = comps.length;
+    let n=0, sx=0, sy=0, minY=h, maxY=0, minX=w, maxX=0;
+    st.push(i); lab[i] = id;
+    while(st.length){
+      const p = st.pop(), px = p % w, py = (p / w) | 0;
+      n++; sx += px; sy += py;
+      if(py<minY) minY=py; if(py>maxY) maxY=py;
+      if(px<minX) minX=px; if(px>maxX) maxX=px;
+      for(const q of [p-1, p+1, p-w, p+w]){
+        if(q<0 || q>=w*h) continue;
+        if((q===p-1 && px===0) || (q===p+1 && px===w-1)) continue;
+        if(m[q] && lab[q]<0){ lab[q]=id; st.push(q); }
+      }
+    }
+    const cx = sx/n/w - 0.5, cy = sy/n/h - 0.45;
+    comps.push({id, n, minY, maxY, minX, maxX, score: n * Math.exp(-(cx*cx+cy*cy)*6)});
+  }
+  comps.sort((a,b) => b.score - a.score);
+  const C = comps[0];
+  if(!C || C.n < w*h*0.01){
+    const s = Math.min(src.width, src.height);
+    return {
+      cx: src.width/2, cy: src.height*0.45, size: s*0.9,
+      eL: {x: src.width*0.36, y: src.height*0.40},
+      eR: {x: src.width*0.64, y: src.height*0.40},
+      nose: {x: src.width*0.50, y: src.height*0.52},
+      mouth: {x: src.width*0.50, y: src.height*0.66}
+    };
+  }
+  const fx0 = C.minX/k, fx1 = C.maxX/k, fy0 = C.minY/k, fy1 = C.maxY/k;
+  const fw = fx1 - fx0, fh = fy1 - fy0;
+  const cx = (fx0+fx1)/2, cy = fy0 + fh*0.46;
+  return {
+    cx, cy, size: Math.max(fw*1.45, fh*1.32),
+    eL: {x: cx-fw*0.22, y: cy-fh*0.10},
+    eR: {x: cx+fw*0.22, y: cy-fh*0.10},
+    nose: {x: cx, y: cy+fh*0.08},
+    mouth: {x: cx, y: cy+fh*0.28}
+  };
+}
+
+// Fast face scan: uses smaller inputSize:224 for ~2.5x quicker start!
+async function detectFaceFast(src){
+  const ok = await ensureFaceModels();
+  if(ok){
+    try{
+      const det = await faceapi
+        .detectSingleFace(src, new faceapi.TinyFaceDetectorOptions({inputSize:224, scoreThreshold:0.25}))
+        .withFaceLandmarks(true);
+      if(det && det.landmarks){
+        const lm = det.landmarks;
+        const eL = avgPts(lm.getLeftEye());
+        const eR = avgPts(lm.getRightEye());
+        const nosePts = lm.getNose();
+        const nose = nosePts[3] || avgPts(nosePts);
+        const mouth = avgPts(lm.getMouth());
+        const jaw = lm.getJawOutline();
+        const dbox = det.detection.box;
+        const eyeDist = Math.hypot(eR.x - eL.x, eR.y - eL.y);
+        const faceSpanY = (jaw[8] ? jaw[8].y : dbox.y + dbox.height) - Math.min(eL.y, eR.y);
+        const size = Math.max(eyeDist*2.15, faceSpanY*1.28, dbox.width*1.02);
+        const cx = (eL.x + eR.x + nose.x) / 3;
+        const cy = (eL.y + eR.y)*0.25 + mouth.y*0.25 + nose.y*0.5 - size*0.04;
+        return {cx, cy, size, eL, eR, nose, mouth, pts68: lm.positions.map(p => ({x: p.x, y: p.y}))};
+      }
+    }catch(e){
+      console.warn('face detection error, using fallback:', e);
+    }
+  }
+  return fallbackFindFace(src);
+}
+
+/* ================= WebGL Mesh & Tight Face-Only 68-Point UV Unwrap ================= */
+function buildMesh(){
+  rest = new Float32Array(NV*NV*2);
+  uvs = new Float32Array(NV*NV*2);
+  for(let y = 0; y < NV; y++){
+    for(let x = 0; x < NV; x++){
+      const i = (y*NV + x) * 2;
+      rest[i] = x / N * W; rest[i+1] = y / N * H;
+      uvs[i] = x / N; uvs[i+1] = y / N;
+    }
+  }
+  pos = rest.slice();
+  const id = [];
+  for(let y = 0; y < N; y++) for(let x = 0; x < N; x++){
+    const a = y*NV + x, b = a+1, c = a+NV, d = c+1;
+    id.push(a,b,c, b,d,c);
+  }
+  indices = new Uint16Array(id);
+}
+
+const smooth = (e0,e1,x) => { const t = Math.min(1, Math.max(0, (x-e0)/(e1-e0))); return t*t*(3-2*t); };
+
+function buildCanonicalUVTemplate(){
+  const pts = new Array(68);
+  const jawEdge = [
+    [-1.00,-0.46],[-1.00,-0.18],[-1.00, 0.12],[-1.00, 0.44],[-1.00, 0.78],
+    [-0.86, 1.00],[-0.58, 1.00],[-0.29, 1.00],[ 0.00, 1.00],
+    [ 0.29, 1.00],[ 0.58, 1.00],[ 0.86, 1.00],
+    [ 1.00, 0.78],[ 1.00, 0.44],[ 1.00, 0.12],[ 1.00,-0.18],[ 1.00,-0.46]
+  ];
+  for(let i = 0; i <= 16; i++) pts[i] = jawEdge[i];
+  const lb = [[-0.84,-0.62],[-0.68,-0.72],[-0.49,-0.76],[-0.30,-0.72],[-0.14,-0.64]];
+  for(let i = 0; i < 5; i++) pts[17 + i] = lb[i];
+  const rb = [[0.14,-0.64],[0.30,-0.72],[0.49,-0.76],[0.68,-0.72],[0.84,-0.62]];
+  for(let i = 0; i < 5; i++) pts[22 + i] = rb[i];
+  pts[27] = [0.0,-0.42]; pts[28] = [0.0,-0.22]; pts[29] = [0.0,-0.02]; pts[30] = [0.0,0.16];
+  pts[31] = [-0.26,0.24]; pts[32] = [-0.12,0.28]; pts[33] = [0.0,0.30]; pts[34] = [0.12,0.28]; pts[35] = [0.26,0.24];
+  const le = [[-0.68,-0.38],[-0.57,-0.47],[-0.41,-0.47],[-0.29,-0.38],[-0.41,-0.30],[-0.57,-0.30]];
+  for(let i = 0; i < 6; i++) pts[36 + i] = le[i];
+  const re = [[0.29,-0.38],[0.41,-0.47],[0.57,-0.47],[0.68,-0.38],[0.57,-0.30],[0.41,-0.30]];
+  for(let i = 0; i < 6; i++) pts[42 + i] = re[i];
+  const ol = [
+    [-0.42,0.56],[-0.26,0.44],[-0.10,0.42],[0.00,0.45],[0.10,0.42],[0.26,0.44],
+    [ 0.42,0.56],[ 0.26,0.72],[ 0.10,0.77],[0.00,0.79],[-0.10,0.77],[-0.26,0.72]
+  ];
+  for(let i = 0; i < 12; i++) pts[48 + i] = ol[i];
+  const il = [
+    [-0.32,0.56],[-0.13,0.51],[0.00,0.52],[0.13,0.51],
+    [ 0.32,0.56],[ 0.13,0.63],[0.00,0.65],[-0.13,0.63]
+  ];
+  for(let i = 0; i < 8; i++) pts[60 + i] = il[i];
+  return pts;
+}
+
+const CANON_68 = buildCanonicalUVTemplate();
+
+function syntheticPts68(det){
+  const eyeDist = Math.max(20, Math.hypot(det.eR.x - det.eL.x, det.eR.y - det.eL.y));
+  const rx = eyeDist * 1.12, ry = eyeDist * 1.42;
+  return CANON_68.map(([u, v]) => ({ x: det.cx + u * rx, y: det.cy + v * ry }));
+}
+
+function delaunay2D(pts){
+  const n = pts.length;
+  const all = pts.concat([[-10, -10], [10, -10], [0, 10]]);
+  let tris = [[n, n+1, n+2]];
+  function circum(a, b, c){
+    const ax = all[a][0], ay = all[a][1], bx = all[b][0], by = all[b][1], cx = all[c][0], cy = all[c][1];
+    const d = 2 * (ax*(by - cy) + bx*(cy - ay) + cx*(ay - by));
+    if(Math.abs(d) < 1e-12) return null;
+    const a2 = ax*ax + ay*ay, b2 = bx*bx + by*by, c2 = cx*cx + cy*cy;
+    const ux = (a2*(by - cy) + b2*(cy - ay) + c2*(ay - by)) / d;
+    const uy = (a2*(cx - bx) + b2*(ax - cx) + c2*(bx - ax)) / d;
+    return {x: ux, y: uy, r2: (ax - ux)*(ax - ux) + (ay - uy)*(ay - uy)};
+  }
+  for(let p = 0; p < n; p++){
+    const px = all[p][0], py = all[p][1];
+    const bad = [], poly = new Map();
+    for(let i = 0; i < tris.length; i++){
+      const tr = tris[i];
+      const cc = circum(tr[0], tr[1], tr[2]);
+      if(!cc || (px - cc.x)*(px - cc.x) + (py - cc.y)*(py - cc.y) <= cc.r2){
+        bad.push(i);
+        for(const [e0, e1] of [[tr[0],tr[1]],[tr[1],tr[2]],[tr[2],tr[0]]]){
+          const key = e0 < e1 ? `${e0}_${e1}` : `${e1}_${e0}`;
+          if(poly.has(key)) poly.delete(key); else poly.set(key, [e0, e1]);
+        }
+      }
+    }
+    const badSet = new Set(bad);
+    tris = tris.filter((_, idx) => !badSet.has(idx));
+    for(const [e0, e1] of poly.values()) tris.push([e0, e1, p]);
+  }
+  return tris.filter(tr => tr[0] < n && tr[1] < n && tr[2] < n);
+}
+
+function barycentric(px, py, a, b, c){
+  const v0x = b[0] - a[0], v0y = b[1] - a[1], v1x = c[0] - a[0], v1y = c[1] - a[1];
+  const v2x = px - a[0], v2y = py - a[1], den = v0x * v1y - v1x * v0y;
+  if(Math.abs(den) < 1e-10) return null;
+  const v = (v2x * v1y - v1x * v2y) / den, w = (v0x * v2y - v2x * v0y) / den;
+  return [1 - v - w, v, w];
+}
+
+function buildUVUnwrapMesh(det, imgW, imgH){
+  const src68 = (det.pts68 && det.pts68.length === 68) ? det.pts68 : syntheticPts68(det);
+  const dxE = det.eR.x - det.eL.x, dyE = det.eR.y - det.eL.y;
+  const eyeDist = Math.max(20, Math.hypot(dxE, dyE));
+  const ang = Math.atan2(dyE, dxE);
+  const upX = Math.sin(ang), upY = -Math.cos(ang);
+  const browMidY = (src68[19].y + src68[24].y) * 0.5;
+  const foreheadH = Math.max(eyeDist * 0.28, Math.abs(src68[33].y - browMidY) * 0.42);
+  const clampUV = (x, y) => [Math.max(0, Math.min(imgW, x)) / imgW, Math.max(0, Math.min(imgH, y)) / imgH];
+
+  const dstPts = CANON_68.slice();
+  const srcUVs = src68.map(p => clampUV(p.x, p.y));
+  const tightCorners = [
+    [[-1.00,-1.00], [src68[0].x  + upX*foreheadH*1.15, src68[0].y  + upY*foreheadH*1.15]],
+    [[-0.50,-1.00], [src68[18].x + upX*foreheadH*0.95, src68[18].y + upY*foreheadH*0.95]],
+    [[ 0.00,-1.00], [(src68[21].x+src68[22].x)*0.5 + upX*foreheadH*0.95, (src68[21].y+src68[22].y)*0.5 + upY*foreheadH*0.95]],
+    [[ 0.50,-1.00], [src68[25].x + upX*foreheadH*0.95, src68[25].y + upY*foreheadH*0.95]],
+    [[ 1.00,-1.00], [src68[16].x + upX*foreheadH*1.15, src68[16].y + upY*foreheadH*1.15]],
+    [[-1.00, 1.00], [(src68[4].x+src68[5].x)*0.5, (src68[4].y+src68[5].y)*0.5]],
+    [[ 1.00, 1.00], [(src68[11].x+src68[12].x)*0.5, (src68[11].y+src68[12].y)*0.5]],
+  ];
+  for(const [dst, src] of tightCorners){ dstPts.push(dst); srcUVs.push(clampUV(src[0], src[1])); }
+
+  const preTris = delaunay2D(dstPts).map(tr => ({
+    i0: tr[0], i1: tr[1], i2: tr[2],
+    a: dstPts[tr[0]], b: dstPts[tr[1]], c: dstPts[tr[2]],
+    minX: Math.min(dstPts[tr[0]][0], dstPts[tr[1]][0], dstPts[tr[2]][0]) - 0.002,
+    maxX: Math.max(dstPts[tr[0]][0], dstPts[tr[1]][0], dstPts[tr[2]][0]) + 0.002,
+    minY: Math.min(dstPts[tr[0]][1], dstPts[tr[1]][1], dstPts[tr[2]][1]) - 0.002,
+    maxY: Math.max(dstPts[tr[0]][1], dstPts[tr[1]][1], dstPts[tr[2]][1]) + 0.002,
+  }));
+
+  base = new Float32Array(NV * NV * 2);
+  uvs = new Float32Array(NV * NV * 2);
+  pos = new Float32Array(NV * NV * 2);
+  box = {cx: 0, cy: 0, h: 1.0};
+
+  for(let y = 0; y < NV; y++){
+    const v = (y / N) * 2 - 1;
+    for(let x = 0; x < NV; x++){
+      const u = (x / N) * 2 - 1;
+      const idx = (y * NV + x) * 2;
+      base[idx] = u; base[idx+1] = v; pos[idx] = u; pos[idx+1] = v;
+      let found = false;
+      for(let t = 0; t < preTris.length; t++){
+        const tr = preTris[t];
+        if(u < tr.minX || u > tr.maxX || v < tr.minY || v > tr.maxY) continue;
+        const bc = barycentric(u, v, tr.a, tr.b, tr.c);
+        if(bc && bc[0] >= -0.003 && bc[1] >= -0.003 && bc[2] >= -0.003){
+          const uv0 = srcUVs[tr.i0], uv1 = srcUVs[tr.i1], uv2 = srcUVs[tr.i2];
+          uvs[idx] = Math.max(0, Math.min(1, bc[0]*uv0[0] + bc[1]*uv1[0] + bc[2]*uv2[0]));
+          uvs[idx+1] = Math.max(0, Math.min(1, bc[0]*uv0[1] + bc[1]*uv1[1] + bc[2]*uv2[1]));
+          found = true; break;
+        }
+      }
+      if(!found){
+        const p = u < 0 ? src68[0] : src68[16];
+        const fb = clampUV(p.x, p.y);
+        uvs[idx] = fb[0]; uvs[idx+1] = fb[1];
+      }
+    }
+  }
+  marks = { eL: [-0.49,-0.38], eR: [0.49,-0.38], nose: [0.0,0.16], mouth: [0.0,0.58] };
+}
+
+const OPS = {
+  bulge(q,cx,cy,rad,a){ const dx=q[0]-cx,dy=q[1]-cy,r=Math.hypot(dx,dy)/rad; if(r>=1)return q; const s=1+a*(1-r*r)**2; return [cx+dx*s,cy+dy*s]; },
+  squish(q,cx,cy,rad,sx,sy){ const dx=q[0]-cx,dy=q[1]-cy,r=Math.hypot(dx,dy)/rad; if(r>=1)return q; const w=(1-r*r)**2; return [cx+dx*(1+(sx-1)*w),cy+dy*(1+(sy-1)*w)]; },
+  shift(q,cx,cy,rad,mx,my){ const r=Math.hypot(q[0]-cx,q[1]-cy)/rad; if(r>=1)return q; const w=(1-r*r)**2; return [q[0]+mx*w,q[1]+my*w]; },
+  twist(q,cx,cy,ang,rad){ const dx=q[0]-cx,dy=q[1]-cy,r=Math.hypot(dx,dy)/rad; if(r>=1)return q; const t=ang*(1-r)**2,c=Math.cos(t),s=Math.sin(t); return [cx+dx*c-dy*s,cy+dx*s+dy*c]; },
+};
+function rng(seed){ let a = seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+const EMOTION_MODES = ['wide','smile','frown','tiny','big','smirk'];
+
+function recipe(seed, forcedMouth, forcedEyeStyle){
+  const R = rng(seed), U = (a,b)=>a+(b-a)*R(), pick = a=>a[Math.floor(R()*a.length)], ops = [];
+  const {eL,eR,nose,mouth} = marks;
+  const eyeRad = Math.max(0.28, Math.abs(eR[0]-eL[0])*0.46);
+  const crowd = pick(['down','up','none','spread']);
+  if(crowd==='down') ops.push(['shift',0,eL[1]-.1,.95,0,U(.14,.32)]);
+  if(crowd==='up')   ops.push(['shift',0,mouth[1]+.05,.8,0,-U(.14,.30)]);
+  if(crowd==='spread'){ ops.push(['shift',0,eL[1],.6,0,-U(.08,.18)]); ops.push(['shift',0,mouth[1],.6,0,U(.07,.16)]); }
+  if(R()<.7){ const t=U(-.18,.18); ops.push(['shift',eL[0],eL[1],eyeRad*1.5,0,t]); ops.push(['shift',eR[0],eR[1],eyeRad*1.5,0,-t]); }
+  let eyeAvg = 0; const eyeBig = forcedEyeStyle !== undefined ? forcedEyeStyle : (R()<.55);
+  for(const e of [eL,eR]){
+    const a = eyeBig ? U(.6,1.15) : U(-.42,.04); eyeAvg += a*0.5;
+    ops.push(['bulge',e[0],e[1],eyeRad*U(.85,1.25),a]);
+    if(R()<.55) ops.push(['shift',e[0],e[1],eyeRad*1.6,U(-.16,.16),U(-.11,.11)]);
+    if(!eyeBig || R()<.3) ops.push(['squish',e[0],e[1],eyeRad*1.4,U(1.22,1.65),U(.52,.82)]);
+  }
+  ops.push(['bulge',nose[0],nose[1],U(.22,.38),U(-.42,.72)]);
+  const mt = forcedMouth || pick(EMOTION_MODES), mr = U(.36,.52);
+  if(mt==='wide')  ops.push(['squish',mouth[0],mouth[1],mr*1.3,U(1.45,1.95),U(.68,.88)]);
+  if(mt==='smile'){ ops.push(['shift',mouth[0]-.26,mouth[1],mr*.85,-.08,-U(.10,.19)]); ops.push(['shift',mouth[0]+.26,mouth[1],mr*.85,.08,-U(.10,.19)]); }
+  if(mt==='frown'){ ops.push(['shift',mouth[0]-.26,mouth[1],mr*.85,-.05,U(.10,.18)]); ops.push(['shift',mouth[0]+.26,mouth[1],mr*.85,.05,U(.10,.18)]); }
+  if(mt==='tiny')  ops.push(['bulge',mouth[0],mouth[1],mr,U(-.58,-.38)]);
+  if(mt==='big')   ops.push(['bulge',mouth[0],mouth[1],mr,U(.52,.95)]);
+  if(mt==='smirk'){ const s=R()<.5?-1:1; ops.push(['shift',mouth[0]+s*.25,mouth[1],mr*.85,s*.11,-U(.13,.22)]); ops.push(['twist',mouth[0],mouth[1],s*U(.22,.42),mr*1.25]); }
+  let tw = 0; if(R()<.55){ tw=U(-.46,.46); ops.push(['twist',U(-.15,.15),U(-.1,.2),tw,U(.8,1.1)]); }
+  if(R()<.45) ops.push(['shift',0,.05,.9,U(-.16,.16),0]);
+  return {ops, traits:{eyeBulge:eyeAvg, mouthType:mt, twist:tw}};
+}
+function deform(ops, out){
+  for(let v = 0; v < base.length; v += 2){
+    const bx = base[v], by = base[v+1]; let q = [bx, by];
+    for(const op of ops) q = OPS[op[0]](q, ...op.slice(1));
+    const edge = 1 - Math.max(Math.abs(bx), Math.abs(by)), w = smooth(0, .28, edge);
+    out[v] = box.cx + (bx + (q[0]-bx)*w)*box.h;
+    out[v+1] = box.cy + (by + (q[1]-by)*w)*box.h;
+  }
+}
+
+const gl = glc.getContext('webgl', {premultipliedAlpha:true, preserveDrawingBuffer:true, antialias:true});
+const vsFace = `attribute vec2 a_pos;attribute vec2 a_uv;uniform vec4 u_m;varying vec2 v_uv;varying vec2 v_p;
+void main(){v_p=a_pos;gl_Position=vec4(a_pos.x*u_m.x+u_m.z,a_pos.y*u_m.y+u_m.w,0.,1.);v_uv=a_uv;}`;
+const fsFace = `precision highp float;uniform sampler2D t;uniform vec4 u_box;varying vec2 v_uv;varying vec2 v_p;
+void main(){if(v_p.x<u_box.x||v_p.y<u_box.y||v_p.x>u_box.z||v_p.y>u_box.w)discard;gl_FragColor=texture2D(t,v_uv);}`;
+function shFace(t,s){ const o = gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; }
+const prog = gl.createProgram();
+gl.attachShader(prog, shFace(gl.VERTEX_SHADER, vsFace));
+gl.attachShader(prog, shFace(gl.FRAGMENT_SHADER, fsFace));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+const aPos = gl.getAttribLocation(prog,'a_pos'), aUv = gl.getAttribLocation(prog,'a_uv');
+const uM = gl.getUniformLocation(prog,'u_m'), uBox = gl.getUniformLocation(prog,'u_box');
+const posBuf = gl.createBuffer(), uvBuf = gl.createBuffer(), idxBuf = gl.createBuffer(), tex = gl.createTexture();
+
+function uploadTexture(canvas){
+  gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf); gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, pos.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  const p2 = n => Math.min(1024, 2 ** Math.round(Math.log2(Math.max(64, n))));
+  const pc = document.createElement('canvas'); pc.width = p2(canvas.width); pc.height = p2(canvas.height);
+  const px = pc.getContext('2d'); px.imageSmoothingQuality = 'high'; px.drawImage(canvas, 0, 0, pc.width, pc.height);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pc);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  for(const [p,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,p,v);
+}
+
+function renderFaceGL(targetPos, size){
+  if(!targetPos || !box) return;
+  if(glc.width !== size || glc.height !== size){ glc.width = size; glc.height = size; }
+  gl.viewport(0, 0, size, size);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, targetPos);
+  const m = box.h, x0 = box.cx - m, y0 = box.cy - m, side = 2 * m, e = box.h * 1.02;
+  gl.uniform4f(uBox, box.cx-e, box.cy-e, box.cx+e, box.cy+e);
+  gl.uniform4f(uM, 2/side, -2/side, -2*x0/side - 1, 1 + 2*y0/side);
+  gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+}
+
+/* ================= Card Composition & Sharp Outlined Edge-to-Edge 2027 ================= */
+const mctx = document.createElement('canvas').getContext('2d');
+function wrapWishLines(text, fontSize, maxTextW){
+  mctx.font = `400 ${fontSize}px "PP Neue Montreal", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  const words = text.split(/\s+/).filter(Boolean), lines = [];
+  let cur = '';
+  for(const w of words){
+    const test = cur ? cur + ' ' + w : w;
+    if(mctx.measureText(test).width <= maxTextW || !cur) cur = test;
+    else { lines.push(cur); cur = w; }
+  }
+  if(cur) lines.push(cur);
+  return lines;
+}
+
+function drawStretched2027(ctx, targetW, targetH, fillColor){
+  if(targetW <= 0 || targetH <= 0) return;
+  const c = document.createElement('canvas'); c.width = 1100; c.height = 420;
+  const tctx = c.getContext('2d', {willReadFrequently:true});
+  const fs = 230, strokeW = 5;
+  tctx.font = `700 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  tctx.textBaseline = 'alphabetic';
+  tctx.lineJoin = 'miter'; tctx.lineCap = 'butt'; tctx.miterLimit = 6;
+  tctx.strokeStyle = '#000000'; tctx.lineWidth = strokeW * 2; tctx.fillStyle = fillColor;
+  const chars = ['2','0','2','7'], track = 0.02 * fs, xs = [];
+  let x = 70, y = 300;
+  for(let i = 0; i < chars.length; i++){ xs.push(x); tctx.strokeText(chars[i], x, y); x += tctx.measureText(chars[i]).width + track; }
+  for(let i = 0; i < chars.length; i++) tctx.fillText(chars[i], xs[i], y);
+  const img = tctx.getImageData(0, 0, c.width, c.height).data;
+  let minX=c.width, minY=c.height, maxX=0, maxY=0;
+  for(let py = 0; py < c.height; py++) for(let px = 0; px < c.width; px++){
+    if(img[(py*c.width+px)*4+3] > 16){
+      if(px<minX)minX=px; if(px>maxX)maxX=px; if(py<minY)minY=py; if(py>maxY)maxY=py;
+    }
+  }
+  if(maxX <= minX || maxY <= minY) return;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(c, minX, minY, maxX-minX+1, maxY-minY+1, 0, 0, targetW, targetH);
+}
+
+function renderCardContent(palette, wish){
+  currentPalette = palette; currentWish = wish;
+  viewCard.style.backgroundColor = palette.cardBg;
+  const fontSize = Math.max(9.5, frameW * 0.0315);
+  const lineH = Math.round(fontSize * 1.12);
+  const padX = Math.round(frameW * 0.02);
+  const lines = wrapWishLines(wish, fontSize, frameW - padX * 2);
+
+  wishLinesEl.innerHTML = '';
+  for(let i = 0; i < lines.length; i++){
+    const div = document.createElement('div');
+    div.className = 'wish-line ' + (i === lines.length - 1 ? 'last' : 'full');
+    div.textContent = lines[i];
+    div.style.fontSize = fontSize.toFixed(2) + 'px';
+    div.style.lineHeight = lineH + 'px';
+    div.style.height = lineH + 'px';
+    div.style.paddingLeft = padX + 'px';
+    div.style.paddingRight = padX + 'px';
+    div.style.backgroundColor = palette.hlBg;
+    div.style.color = palette.hlFg;
+    wishLinesEl.appendChild(div);
+  }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const remH = Math.max(20, frameH - frameW - lines.length * lineH);
+  const yw = Math.max(1, Math.round(frameW * dpr));
+  const yh = Math.max(1, Math.round(remH * dpr));
+  if(yearCanvas.width !== yw || yearCanvas.height !== yh){ yearCanvas.width = yw; yearCanvas.height = yh; }
+  const yctx = yearCanvas.getContext('2d');
+  yctx.clearRect(0, 0, yw, yh);
+  drawStretched2027(yctx, yw, yh, palette.yearFg);
+}
+
+function generateDeck(){
+  const mouthsShuf = shuffle([...EMOTION_MODES, ...EMOTION_MODES, ...EMOTION_MODES]);
+  const cards = []; let prevBg = null;
+  for(let i = 0; i < DECK_SIZE; i++){
+    const seed = ((Math.random() * 2**32) >>> 0) ^ (i * 2654435761);
+    const {ops, traits} = recipe(seed, mouthsShuf[i % mouthsShuf.length], i % 2 === 0);
+    const targetPos = new Float32Array(pos.length);
+    deform(ops, targetPos);
+    const palette = randomAccessiblePalette(prevBg); prevBg = palette.cardBg;
+    cards.push({ pos: targetPos, palette, wish: nextWish() });
+  }
+  return cards;
+}
+
+function easeInOutQuad(t){ return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2; }
+function easeOutCubic(t){ return 1 - Math.pow(1 - t, 3); }
+
+function startMorphSequence(){
+  if(morphRaf){ cancelAnimationFrame(morphRaf); morphRaf = 0; }
+  isAnimating = true;
+  lastWinnerDataUrl = null; lastWinnerBlob = null;
+  closeBtn.hidden = true;
+  actionsBar.classList.add('is-invisible');
+  mainFrame.style.transform = 'scale(1)';
+
+  winnerIndex = deck.length - 1;
+  const intervals = [95, 95, 95, 100, 105, 115, 125, 140, 160, 185, 220, 265, 330, 410];
+  const steps = []; let total = 0;
+  for(const dur of intervals){ steps.push({start: total, dur}); total += dur; }
+  const settleDur = 360;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const liveSize = Math.max(1, Math.round(frameW * dpr));
+
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const win = deck[winnerIndex];
+    pos.set(win.pos); renderCardContent(win.palette, win.wish); renderFaceGL(pos, liveSize);
+    isAnimating = false; openEnd();
+    return;
+  }
+
+  let currentStepIdx = 0;
+  let fromPos = pos.slice(), toPos = deck[0].pos;
+  renderCardContent(deck[0].palette, deck[0].wish);
+  const t0 = performance.now();
+
+  function frame(now){
+    if(appState !== 'card'){ morphRaf = 0; isAnimating = false; return; }
+    const elapsed = now - t0;
+    if(elapsed < total){
+      let sIdx = steps.length - 1;
+      for(let i = 0; i < steps.length; i++){ if(elapsed < steps[i].start + steps[i].dur){ sIdx = i; break; } }
+      if(sIdx !== currentStepIdx){
+        fromPos = pos.slice(); currentStepIdx = sIdx;
+        const item = deck[currentStepIdx % deck.length];
+        toPos = item.pos;
+        renderCardContent(item.palette, item.wish);
+      }
+      const step = steps[sIdx];
+      const localT = Math.min(1, Math.max(0, (elapsed - step.start) / step.dur));
+      const e = easeInOutQuad(localT);
+      for(let i = 0; i < pos.length; i++) pos[i] = fromPos[i] + (toPos[i] - fromPos[i]) * e;
+      renderFaceGL(pos, liveSize);
+      const scaleNow = 1 - (1 - MORPH_MIN_SCALE) * easeOutCubic(Math.min(1, elapsed / 320));
+      mainFrame.style.transform = `scale(${scaleNow.toFixed(4)})`;
+      morphRaf = requestAnimationFrame(frame);
+      return;
+    }
+
+    const win = deck[winnerIndex];
+    pos.set(win.pos); renderFaceGL(pos, liveSize);
+    const ts = Math.min(1, (elapsed - total) / settleDur);
+    mainFrame.style.transform = `scale(${(MORPH_MIN_SCALE + (1 - MORPH_MIN_SCALE) * easeOutCubic(ts)).toFixed(4)})`;
+    if(ts < 1){
+      morphRaf = requestAnimationFrame(frame);
+    } else {
+      morphRaf = 0; isAnimating = false;
+      mainFrame.style.transform = 'scale(1)';
+      setTimeout(() => { if(appState === 'card' && !isAnimating) openEnd(); }, 900); // дать рассмотреть лицо
+    }
+  }
+  morphRaf = requestAnimationFrame(frame);
+}
+
+/* ================= Export & Share (1080x1920 PNG) ================= */
+function drawWinner(EW, EH, o){
+  const under = o && o.bottom > EH * 0.05 ? o.bottom : 0; // место под кнопками на телефоне
+  const winner = deck[winnerIndex];
+  if(!winner || !base) return null;
+  const prevW = glc.width, prevH = glc.height;
+  renderFaceGL(winner.pos, Math.min(1080, EW));
+  const faceSnap = document.createElement('canvas'); faceSnap.width = glc.width; faceSnap.height = glc.height;
+  faceSnap.getContext('2d').drawImage(glc, 0, 0);
+  renderFaceGL(winner.pos, prevW); glc.width = prevW; glc.height = prevH; renderFaceGL(winner.pos, prevW);
+
+  const out = document.createElement('canvas'); out.width = EW; out.height = EH;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = winner.palette.cardBg; ctx.fillRect(0, 0, EW, EH);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(faceSnap, 0, 0, EW, EW);
+  const fontSize = Math.round(EW * 0.0315);
+  const lineH = Math.round(fontSize * 1.12);
+  const padX = Math.round(EW * 0.02);
+  const lines = wrapWishLines(winner.wish, fontSize, EW - padX * 2);
+  ctx.font = `400 ${fontSize}px "PP Neue Montreal", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  ctx.textBaseline = 'middle';
+  let ty = EW;
+  for(let i = 0; i < lines.length; i++){
+    const isLast = i === lines.length - 1;
+    const barW = isLast ? Math.ceil(ctx.measureText(lines[i]).width + padX * 2) : EW;
+    ctx.fillStyle = winner.palette.hlBg; ctx.fillRect(0, ty, barW, lineH);
+    ctx.fillStyle = winner.palette.hlFg; ctx.fillText(lines[i], padX, ty + lineH * 0.52);
+    ty += lineH;
+  }
+  ctx.save(); ctx.translate(0, ty);
+  drawStretched2027(ctx, EW, Math.max(40, EH - under - ty), winner.palette.yearFg);
+  ctx.restore();
+  return out;
+}
+
+function openEnd(){
+  GiftEnd.open({
+    game: 'sufle',
+    single: true, // одна карточка: лицо, пожелание и 2027
+    wish: deck[winnerIndex].wish, // то же пожелание, что выпало на карточке
+    work: { render: drawWinner, bg: deck[winnerIndex].palette.cardBg, barBg: '#000' },
+    onAgain(){ if(!base || isAnimating) return; deck = generateDeck(); startMorphSequence(); },
+    onClose(){ setAppState('dropzone'); }
+  });
+}
+
+/* ================= Fast Photo Decoding & Immediate Card Morph Launch ================= */
+function toCanvasFast(img, maxDim = 960){
+  let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const k = Math.min(1, maxDim / Math.max(w, h));
+  w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, 0, w, h);
+  if(typeof img.close === 'function') img.close();
+  return c;
+}
+
+async function isHeicBlob(blob){
+  const name = (blob.name || '').toLowerCase(), type = (blob.type || '').toLowerCase();
+  if(/\.(heic|heif|hif)$/.test(name) || type.includes('heic') || type.includes('heif')) return true;
+  try{
+    const buf = await blob.slice(0, 32).arrayBuffer();
+    return /ftyp(heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1)/i.test(new TextDecoder('ascii').decode(new Uint8Array(buf)));
+  }catch(_){ return false; }
+}
+
+function blobToImgElement(blob){
+  return new Promise((resolve, reject)=>{
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = ()=>{ URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('decode_failed')); };
+    img.src = url;
+  });
+}
+
+async function decodeAnyBlob(blob){
+  if(await isHeicBlob(blob)){
+    try{
+      if('createImageBitmap' in window) return await createImageBitmap(blob, {imageOrientation:'from-image'});
+      return await blobToImgElement(blob);
+    }catch(_){
+      if(typeof heic2any === 'function'){
+        const converted = await heic2any({blob, toType:'image/jpeg', quality:0.9});
+        const outBlob = Array.isArray(converted) ? converted[0] : converted;
+        if('createImageBitmap' in window) return await createImageBitmap(outBlob, {imageOrientation:'from-image'});
+        return await blobToImgElement(outBlob);
+      }
+      throw new Error('heic_unsupported');
+    }
+  }
+  if('createImageBitmap' in window){
+    try{ return await createImageBitmap(blob, {imageOrientation:'from-image'}); }catch(_){}
+  }
+  return await blobToImgElement(blob);
+}
+
+async function processAndLaunchCard(sourceCanvasOrBlob){
+  // Show card view immediately with tiny crisp scan pill (no long 8-second loader!)
+  setAppState('card');
+  scanPill.hidden = false;
+  await tick(10);
+  try{
+    let orig;
+    if(sourceCanvasOrBlob instanceof HTMLCanvasElement){
+      orig = sourceCanvasOrBlob;
+    } else {
+      const decoded = await decodeAnyBlob(sourceCanvasOrBlob);
+      orig = toCanvasFast(decoded, 960);
+    }
+    sourceOrig = orig;
+    const det = await detectFaceFast(sourceOrig);
+    W = sourceOrig.width; H = sourceOrig.height;
+    buildMesh();
+    buildUVUnwrapMesh(det, W, H);
+    uploadTexture(sourceOrig);
+    deck = generateDeck();
+    scanPill.hidden = true;
+    startMorphSequence();
+  }catch(err){
+    console.error(err);
+    scanPill.hidden = true;
+    setAppState('dropzone');
+    showToast('Не удалось открыть фото. Попробуй JPG или PNG');
+  }
+}
+
+/* ================= In-Frame Camera Logic (NO modal, exact same 9:16 rectangle) ================= */
+function openInFrameCamera(){
+  btnPrimary.disabled = true;
+  GiftCam.open({
+    video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } },
+    audio: false
+  }).then(stream => {
+    camStream = stream;
+    camVideo.srcObject = camStream;
+    setAppState('camera');
+    camVideo.play().catch(()=>{});
+  }).catch(err => {
+    console.warn('Camera error:', err);
+    GiftCam.explain(err, viewDropzone, processAndLaunchCard);
+  }).finally(() => { btnPrimary.disabled = false; });
+}
+
+function captureFromInFrameCamera(){
+  const vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+  if(!vw || !vh){ showToast('Камера ещё запускается…'); return; }
+  camFlash.classList.add('flash');
+  setTimeout(()=>camFlash.classList.remove('flash'), 120);
+
+  // Crop strictly to match visible frame and mirror horizontally
+  const targetAspect = frameW / frameH;
+  const srcAspect = vw / vh;
+  let sx = 0, sy = 0, sw = vw, sh = vh;
+  if(srcAspect > targetAspect){
+    sw = vh * targetAspect;
+    sx = (vw - sw) * 0.5;
+  } else {
+    sh = vw / targetAspect;
+    sy = (vh - sh) * 0.5;
+  }
+  const c = document.createElement('canvas');
+  const outW = Math.min(960, Math.round(sw));
+  const outH = Math.round(outW / targetAspect);
+  c.width = outW; c.height = outH;
+  const ctx = c.getContext('2d');
+  ctx.translate(outW, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(camVideo, sx, sy, sw, sh, 0, 0, outW, outH);
+
+  stopCamera();
+  processAndLaunchCard(c);
+}
+
+/* ================= Unified Button Routing ================= */
+btnPrimary.addEventListener('click', ()=>{
+  if(appState === 'dropzone'){
+    openInFrameCamera();
+  } else if(appState === 'camera'){
+    captureFromInFrameCamera();
+  } else if(appState === 'card'){
+    openEnd();
+  }
+});
+
+btnSecondary.addEventListener('click', ()=>{
+  if(appState === 'dropzone'){
+    fileInput.click();
+  } else if(appState === 'camera'){
+    // Re-open / return to dropzone cleanly
+    setAppState('dropzone');
+  } else if(appState === 'card'){
+    if(!base || isAnimating) return;
+    deck = generateDeck();
+    startMorphSequence();
+  }
+});
+
+closeBtn.addEventListener('click', ()=>setAppState('dropzone'));
+viewDropzone.addEventListener('click', ()=>fileInput.click());
+viewDropzone.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); fileInput.click(); } });
+
+selfieInput.addEventListener('change', ()=>{ const f = selfieInput.files[0]; selfieInput.value = ''; if(f) processAndLaunchCard(f); });
+fileInput.addEventListener('change', ()=>{ const f = fileInput.files[0]; fileInput.value = ''; if(f) processAndLaunchCard(f); });
+
+closeModal.addEventListener('click', ()=>{ modal.hidden = true; });
+modal.addEventListener('click', e=>{ if(e.target === modal) modal.hidden = true; });
+
+window.addEventListener('dragover', e=>{ e.preventDefault(); if(appState === 'dropzone') viewDropzone.classList.add('is-drag'); });
+window.addEventListener('dragleave', e=>{
+  if(e.clientX<=0||e.clientY<=0||e.clientX>=window.innerWidth||e.clientY>=window.innerHeight) viewDropzone.classList.remove('is-drag');
+});
+window.addEventListener('drop', e=>{
+  e.preventDefault(); viewDropzone.classList.remove('is-drag');
+  const f = e.dataTransfer?.files?.[0];
+  if(f) processAndLaunchCard(f);
+});
+window.addEventListener('paste', e=>{
+  const it = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file');
+  if(it) processAndLaunchCard(it.getAsFile());
+});
+
+window.addEventListener('resize', ()=>{
+  updateFrameSize();
+  if(appState === 'card' && currentPalette && currentWish){
+    renderCardContent(currentPalette, currentWish);
+    if(!isAnimating) renderFaceGL(pos, glc.width);
+  }
+});
+
+/* ================= Boot ================= */
+updateFrameSize();
+// Pre-warm face detection models immediately during the 3s FACE / СУФЛЕ preloader so photo launch is fast!
+setTimeout(()=>{ ensureFaceModels(); }, 100);
+giftStart(runPreloader);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>МАСКА</title>
+  <script src="vendor/three-r128.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #0b0b0d;
+      --drop-bg: #e7e8ea;
+      --yellow: #FFF700;
+      --black: #000000;
+      --muted: #737373;
+      --line: #e5e5e5;
+      --surface: #f5f5f5;
+      --ui-font: "PP Neue Montreal","Helvetica Neue", Helvetica, Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+      --fw: clamp(200px, min(calc(100vw - 32px), calc((100dvh - 100px) * 9 / 16)), 420px);
+      --fh: calc(var(--fw) * 16 / 9);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--ui-font);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* Full-bleed White Showcase Layout (matches суфле.html sizing & spacing) */
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding:
+        max(18px, env(safe-area-inset-top, 0px))
+        max(16px, env(safe-area-inset-right, 0px))
+        max(18px, env(safe-area-inset-bottom, 0px))
+        max(16px, env(safe-area-inset-left, 0px));
+      overflow: hidden;
+    }
+
+    /* Giant Yellow + Red Stars "МАСКА" Backdrop */
+    .maska-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 3.2vw;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .maska-backdrop img {
+      width: 100%;
+      max-width: 1460px;
+      height: auto;
+      display: block;
+    }
+
+    /* Top-Right Black Close Button (exact суфле.html 38x38) */
+    .close-btn {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top, 0px));
+      right: max(14px, env(safe-area-inset-right, 0px));
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 0;
+      background: #000000;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      z-index: 40;
+      padding: 0;
+      transition: transform 0.16s ease, opacity 0.2s ease;
+    }
+    .close-btn:active { transform: scale(0.94); }
+    .close-btn svg { width: 16px; height: 16px; stroke: #ffffff; stroke-width: 2; stroke-linecap: round; }
+
+    /* Unified Stage: exact width --fw from суфле.html */
+    .stage-col {
+      position: relative;
+      z-index: 10;
+      width: var(--fw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    /* SINGLE UNIFIED 9:16 CARD FOR ALL STATES (exact суфле.html dimensions & radius) */
+    .frame {
+      position: relative;
+      width: var(--fw);
+      height: var(--fh);
+      border-radius: 18px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: #ffffff;
+    }
+
+    .view {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ---------- State 1: Start Dropzone (matches image_eeaf75.png & суфле.html) ---------- */
+    .dropzone-view {
+      background: var(--drop-bg);
+      border: 3px dashed #ffffff;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.16s ease;
+    }
+
+    .dropzone-view:hover { background: #dfe1e4; }
+    .dropzone-view.is-drag {
+      background: #FFF700;
+      border-color: #000000;
+    }
+
+    .avatar-ring {
+      width: 64%;
+      aspect-ratio: 1 / 1;
+      border-radius: 999px;
+      border: 2.5px dashed #ffffff;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .avatar-ring svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ---------- State 2: Live Camera & Drawn Face Mesh Mask View ---------- */
+    .camera-view {
+      background: #141414;
+    }
+
+    .media-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform-origin: center center;
+    }
+
+    .media-layer.mirrored {
+      transform: scaleX(-1);
+    }
+
+    video#video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    canvas#photoCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+    }
+
+    canvas#glCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Subtle in-card camera controls (Flip + Settings) */
+    .card-tools {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 22;
+    }
+
+    .mini-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 0;
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .mini-btn:active { transform: scale(0.92); }
+    .mini-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .face-hint {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(255, 255, 255, 0.92);
+      color: #000000;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    .face-hint.visible { opacity: 1; }
+
+    .flash {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 28;
+      transition: opacity 0.15s ease-out;
+    }
+
+    .flash.on { opacity: 0.92; transition: none; }
+
+    /* Loading Spinner pill inside card while camera/model initializes */
+    .scan-pill {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: #000000;
+      color: #ffffff;
+      font: 600 12px/1 var(--ui-font);
+      padding: 10px 15px;
+      border-radius: 999px;
+      z-index: 24;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .scan-pill::after {
+      content: "";
+      width: 11px;
+      height: 11px;
+      border: 2px solid #ffffff;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(1turn); } }
+
+    /* Floating Snapchat-style Carousel inside bottom of the 9:16 card */
+    .bottom-dock {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 18px 0 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0) 100%);
+      z-index: 20;
+    }
+
+    .carousel-shell {
+      position: relative;
+      width: 100%;
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .center-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 62px;
+      height: 62px;
+      transform: translate(-50%, -50%);
+      border-radius: 999px;
+      border: 2.5px solid #000000;
+      pointer-events: none;
+      z-index: 8;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+    }
+
+    .carousel {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      height: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding: 0 calc(50% - 27px);
+    }
+
+    .carousel::-webkit-scrollbar { display: none; }
+
+    .mask-item {
+      flex: 0 0 54px;
+      width: 54px;
+      height: 54px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.94);
+      padding: 5px;
+      scroll-snap-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background 0.2s ease;
+      transform: scale(0.78);
+      opacity: 0.84;
+      position: relative;
+      z-index: 6;
+    }
+
+    .mask-item.active {
+      transform: scale(1);
+      opacity: 1;
+      background: #ffffff;
+      border-color: transparent;
+    }
+
+    .mask-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      display: block;
+    }
+
+    .mask-item .none-icon {
+      width: 18px;
+      height: 18px;
+      stroke: #000000;
+      stroke-width: 1.8;
+      fill: none;
+    }
+
+    .mask-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    /* ---------- State 3: Closing / Result Screen ("Закрывашка") inside exact 9:16 card ---------- */
+    .result-view {
+      background: #000000;
+    }
+
+    .result-view img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* ---------- Bottom Action Bar (EXACT суфле.html sizing & colors) ---------- */
+    .actions {
+      width: var(--fw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+      height: 48px;
+    }
+
+    .pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1 1 0;
+      min-width: 0;
+      height: 48px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 999px;
+      font: 600 14px/1 var(--ui-font);
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      overflow: hidden;
+      transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .pill-black { background: var(--black); color: #ffffff; }
+    .pill-yellow { background: var(--yellow); color: #000000; }
+    .pill:active { transform: scale(0.96); }
+    .pill:focus-visible { outline: 2px solid #000000; outline-offset: 2px; }
+
+    /* Toast & Desktop Share Fallback Sheet (matching суфле.html) */
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: max(14px, env(safe-area-inset-top, 0px));
+      transform: translateX(-50%);
+      background: #000000;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 16px;
+      border-radius: 999px;
+      z-index: 55;
+      white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      display: grid;
+      place-items: center;
+      z-index: 70;
+      padding: 16px;
+    }
+
+    .sheet {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 16px;
+      max-width: 380px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      max-height: 100%;
+    }
+
+    .sheet img {
+      max-height: 64dvh;
+      max-width: 100%;
+      object-fit: contain;
+      border-radius: 14px;
+      background: #000000;
+    }
+
+    .sheet p {
+      margin: 0;
+      font-size: 12px;
+      color: #444444;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .sheet-actions {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .sheet-actions .pill {
+      height: 46px;
+      text-decoration: none;
+    }
+
+    @media (max-width: 600px) {
+      .maska-backdrop { display: none; }
+    }
+
+    @media (max-width: 360px) {
+      .pill { font-size: 13px; padding: 0 10px; height: 44px; }
+      .actions { height: 44px; }
+    }
+  </style>
+<style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
+.in-site .close-btn{left:max(16px,env(safe-area-inset-left,0px));right:auto;top:calc(16px + env(safe-area-inset-top,0px));width:44px;height:44px}
+.in-site .close-btn[hidden]{display:none}
+.in-site .close-btn svg{display:none}
+.in-site .close-btn::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
+<script src="shared/gift-end.js?v=20261223end8"></script>
+<script src="shared/marquee.js?v=20261223end8"></script>
+<script>
+if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
+ // Esc возвращает на главную, если сама игра не использовала его для своего окна
+ addEventListener('keydown',function(e){if(e.key==='Escape'){var m=document.getElementById('shareModal');if(m&&!m.hidden)return;parent.postMessage('gift:close','*')}},true);}
+</script>
+<link rel="stylesheet" href="../vendor/fonts/pp-neue-montreal/fonts.css">
+<style>*{font-synthesis:none}.dbtn svg,.mini-btn svg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}@media(hover:hover){.dbtn:hover svg,.mini-btn:hover svg{transform:scale(1.16)}}</style>
+</head>
+<body data-game="maska">
+  <div class="app" id="app">
+    <!-- Giant Yellow + Red Stars "МАСКА" Backdrop -->
+    <div class="maska-backdrop" aria-hidden="true">
+      <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTczOSIgaGVpZ2h0PSIzODAiIHZpZXdCb3g9IjAgMCAxNzM5IDM4MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+Cjx1c2UgeGxpbms6aHJlZj0iI3N0cm9rZTBfMTg1Nl82NzU1IiBmaWxsPSJ1cmwoI3JlZFN0YXJzUGF0dGVybikiLz4KPG1hc2sgaWQ9InN0cm9rZTFfMTg1Nl82NzU1IiBtYXNrVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMC41MjM0MzgiIHk9Ii0wLjU3ODEyNSIgd2lkdGg9IjE3NDAiIGhlaWdodD0iMzgwIiBmaWxsPSJibGFjayI+CjxyZWN0IGZpbGw9IndoaXRlIiB4PSItMC41MjM0MzgiIHk9Ii0wLjU3ODEyNSIgd2lkdGg9IjE3NDAiIGhlaWdodD0iMzgwIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3N0cm9rZTBfMTg1Nl82NzU1Ii8+CjwvbWFzaz4KPHBhdGggZD0iTTMuOTk4NTQgMTIuNDUyNEgxMTMuODdMMTk2Ljg5NSAyNTYuNTU2SDE5Ny44ODlMMjc2LjQ0IDEyLjQ1MjRIMzg2LjMxMlYzNjcuNDIySDMxMy4yM1YxMTUuODYxSDMxMi4yMzVMMjI1LjIzMyAzNjcuNDIySDE2NS4wNzdMNzguMDc0OCAxMTguMzQ3SDc3LjA4MDVWMzY3LjQyMkgzLjk5ODU0VjEyLjQ1MjRaTTUyNy4xMTkgMTIuNDUyNEg2MDcuMTYxTDczOS45MDIgMzY3LjQyMkg2NTguODY2TDYzMi4wMTkgMjg4LjM3NEg0OTkuMjc5TDQ3MS40MzggMzY3LjQyMkgzOTIuODg3TDUyNy4xMTkgMTIuNDUyNFpNNjExLjYzNiAyMzAuMjA3TDU2Ni44OTIgOTkuOTUxOUg1NjUuODk4TDUxOS42NjIgMjMwLjIwN0g2MTEuNjM2Wk05MDQuNzQ0IDM3NS4zNzZDODc3LjIzNSAzNzUuMzc2IDg1Mi43MDkgMzcwLjczNiA4MzEuMTY1IDM2MS40NTZDODA5LjYyMiAzNTEuODQ0IDc5MS4zOTMgMzM4Ljc1MyA3NzYuNDc4IDMyMi4xODFDNzYxLjU2MyAzMDUuNjA5IDc1MC4xMjkgMjg2LjIyIDc0Mi4xNzQgMjY0LjAxM0M3MzQuMjIgMjQxLjQ3NiA3MzAuMjQzIDIxNy4yODEgNzMwLjI0MyAxOTEuNDI5QzczMC4yNDMgMTY1LjI0NSA3MzQuMjIgMTQwLjcxOSA3NDIuMTc0IDExNy44NDlDNzUwLjEyOSA5NC45ODAzIDc2MS41NjMgNzUuMDk0MSA3NzYuNDc4IDU4LjE5MDhDNzkxLjM5MyA0MS4yODc1IDgwOS42MjIgMjguMDMgODMxLjE2NSAxOC40MTgzQzg1Mi43MDkgOC44MDY2IDg3Ny4yMzUgNC4wMDA3NiA5MDQuNzQ0IDQuMDAwNzZDOTIzLjk2OCA0LjAwMDc2IDk0Mi4zNjMgNi44MTc5OCA5NTkuOTI5IDEyLjQ1MjRDOTc3LjQ5NSAxOC4wODY4IDk5My4wNzIgMjYuMzcyOCAxMDA2LjY2IDM3LjMxMDJDMTAyMC41OCA0Ny45MTYyIDEwMzIuMDIgNjEuMTczNyAxMDQwLjk3IDc3LjA4MjdDMTA0OS45MSA5Mi45OTE3IDEwNTUuNTUgMTExLjIyMSAxMDU3Ljg3IDEzMS43N0g5ODIuMzAxQzk4MC45NzUgMTIyLjgyMSA5NzcuOTkyIDExNC43MDEgOTczLjM1MiAxMDcuNDA5Qzk2OC43MTIgOTkuNzg2MiA5NjIuOTEyIDkzLjE1NzQgOTU1Ljk1MSA4Ny41MjNDOTQ4Ljk5MSA4MS44ODg1IDk0MS4wMzcgNzcuNTc5OCA5MzIuMDg4IDc0LjU5NjlDOTIzLjQ3MSA3MS4yODI1IDkxNC4zNTYgNjkuNjI1NCA5MDQuNzQ0IDY5LjYyNTRDODg3LjE3OCA2OS42MjU0IDg3Mi4yNjQgNzMuMTA1NSA4NjAgODAuMDY1NkM4NDcuNzM3IDg2LjY5NDQgODM3Ljc5NCA5NS44MDg5IDgzMC4xNzEgMTA3LjQwOUM4MjIuNTQ4IDExOC42NzggODE2LjkxMyAxMzEuNjA0IDgxMy4yNjggMTQ2LjE4N0M4MDkuOTUzIDE2MC43NzEgODA4LjI5NiAxNzUuODUxIDgwOC4yOTYgMTkxLjQyOUM4MDguMjk2IDIwNi4zNDMgODA5Ljk1MyAyMjAuOTI3IDgxMy4yNjggMjM1LjE3OEM4MTYuOTEzIDI0OS4wOTkgODIyLjU0OCAyNjEuNjkzIDgzMC4xNzEgMjcyLjk2MkM4MzcuNzk0IDI4NC4yMzEgODQ3LjczNyAyOTMuMzQ2IDg2MCAzMDAuMzA2Qzg3Mi4yNjQgMzA2LjkzNSA4ODcuMTc4IDMxMC4yNDkgOTA0Ljc0NCAzMTAuMjQ5QzkyOC42MDggMzEwLjI0OSA5NDcuMTY4IDMwMi45NTcgOTYwLjQyNiAyODguMzc0Qzk3NC4wMTUgMjczLjc5MSA5ODIuMzAxIDI1NC41NjcgOTg1LjI4NCAyMzAuNzA0SDEwNjAuODVDMTA1OC44NiAyNTMuMjQyIDEwNTMuNzMgMjczLjQ1OSAxMDQ1LjQ0IDI5MS4zNTdDMTAzNy4xNSAzMDguOTIzIDEwMjYuMjIgMzI0LjAwNCAxMDEyLjYzIDMzNi41OThDOTk5LjAzOCAzNDkuMTkzIDk4My4xMjkgMzU4LjgwNSA5NjQuOSAzNjUuNDMzQzk0Ni42NzEgMzcyLjA2MiA5MjYuNjE5IDM3NS4zNzYgOTA0Ljc0NCAzNzUuMzc2Wk0xMDg5LjI5IDEyLjQ1MjRIMTE2Ny4zNVYxNTQuNjM5TDEzMDYuMDUgMTIuNDUyNEgxNDAzLjVMMTI1MC4zNyAxNjEuMTAyTDE0MTYuOTIgMzY3LjQyMkgxMzE4Ljk4TDExOTMuNyAyMDkuODIzTDExNjcuMzUgMjM4LjE2MVYzNjcuNDIySDEwODkuMjlWMTIuNDUyNFpNMTUyMC4xNyAxMi40NTI0SDE2MDAuMjFMMTczMi45NSAzNjcuNDIySDE2NTEuOTJMMTYyNS4wNyAyODguMzc0SDE0OTIuMzNMMTQ2NC40OSAzNjcuNDIySDEzODUuOTRMMTUyMC4xNyAxMi40NTI0Wk0xNjA0LjY5IDIzMC4yMDdMMTU1OS45NCA5OS45NTE5SDE1NTguOTVMMTUxMi43MSAyMzAuMjA3SDE2MDQuNjlaIiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZT0iYmxhY2siIG1hc2s9InVybCgjc3Ryb2tlMV8xODU2XzY3NTUpIi8+CjxkZWZzPgo8cGF0dGVybiBpZD0icmVkU3RhcnNQYXR0ZXJuIiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB3aWR0aD0iMjIwIiBoZWlnaHQ9IjIyMCIgcGF0dGVyblRyYW5zZm9ybT0icm90YXRlKC00KSI+CjxyZWN0IHdpZHRoPSIyMjAiIGhlaWdodD0iMjIwIiBmaWxsPSIjRkZGNzAwIi8+Cjxwb2x5Z29uIHBvaW50cz0iNTUsMTAgNjcsNDQgMTAzLDQ0IDc0LDY1IDg1LDEwMCA1NSw3OSAyNSwxMDAgMzYsNjUgNyw0NCA0Myw0NCIgZmlsbD0iI0ZGMDAwMCIvPgo8cG9seWdvbiBwb2ludHM9IjE2NSwxMjAgMTc3LDE1NCAyMTMsMTU0IDE4NCwxNzUgMTk1LDIxMCAxNjUsMTg5IDEzNSwyMTAgMTQ2LDE3NSAxMTcsMTU0IDE1MywxNTQiIGZpbGw9IiNGRjAwMDAiLz4KPC9wYXR0ZXJuPgoKPHBhdGggaWQ9InN0cm9rZTBfMTg1Nl82NzU1IiBkPSJNMy45OTg1NCAxMi40NTI0SDExMy44N0wxOTYuODk1IDI1Ni41NTZIMTk3Ljg4OUwyNzYuNDQgMTIuNDUyNEgzODYuMzEyVjM2Ny40MjJIMzEzLjIzVjExNS44NjFIMzEyLjIzNUwyMjUuMjMzIDM2Ny40MjJIMTY1LjA3N0w3OC4wNzQ4IDExOC4zNDdINzcuMDgwNVYzNjcuNDIySDMuOTk4NTRWMTIuNDUyNFpNNTI3LjExOSAxMi40NTI0SDYwNy4xNjFMNzM5LjkwMiAzNjcuNDIySDY1OC44NjZMNjMyLjAxOSAyODguMzc0SDQ5OS4yNzlMNDcxLjQzOCAzNjcuNDIySDM5Mi44ODdMNTI3LjExOSAxMi40NTI0Wk02MTEuNjM2IDIzMC4yMDdMNTY2Ljg5MiA5OS45NTE5SDU2NS44OThMNTE5LjY2MiAyMzAuMjA3SDYxMS42MzZaTTkwNC43NDQgMzc1LjM3NkM4NzcuMjM1IDM3NS4zNzYgODUyLjcwOSAzNzAuNzM2IDgzMS4xNjUgMzYxLjQ1NkM4MDkuNjIyIDM1MS44NDQgNzkxLjM5MyAzMzguNzUzIDc3Ni40NzggMzIyLjE4MUM3NjEuNTYzIDMwNS42MDkgNzUwLjEyOSAyODYuMjIgNzQyLjE3NCAyNjQuMDEzQzczNC4yMiAyNDEuNDc2IDczMC4yNDMgMjE3LjI4MSA3MzAuMjQzIDE5MS40MjlDNzMwLjI0MyAxNjUuMjQ1IDczNC4yMiAxNDAuNzE5IDc0Mi4xNzQgMTE3Ljg0OUM3NTAuMTI5IDk0Ljk4MDMgNzYxLjU2MyA3NS4wOTQxIDc3Ni40NzggNTguMTkwOEM3OTEuMzkzIDQxLjI4NzUgODA5LjYyMiAyOC4wMyA4MzEuMTY1IDE4LjQxODNDODUyLjcwOSA4LjgwNjYgODc3LjIzNSA0LjAwMDc2IDkwNC43NDQgNC4wMDA3NkM5MjMuOTY4IDQuMDAwNzYgOTQyLjM2MyA2LjgxNzk4IDk1OS45MjkgMTIuNDUyNEM5NzcuNDk1IDE4LjA4NjggOTkzLjA3MiAyNi4zNzI4IDEwMDYuNjYgMzcuMzEwMkMxMDIwLjU4IDQ3LjkxNjIgMTAzMi4wMiA2MS4xNzM3IDEwNDAuOTcgNzcuMDgyN0MxMDQ5LjkxIDkyLjk5MTcgMTA1NS41NSAxMTEuMjIxIDEwNTcuODcgMTMxLjc3SDk4Mi4zMDFDOTgwLjk3NSAxMjIuODIxIDk3Ny45OTIgMTE0LjcwMSA5NzMuMzUyIDEwNy40MDlDOTY4LjcxMiA5OS43ODYyIDk2Mi45MTIgOTMuMTU3NCA5NTUuOTUxIDg3LjUyM0M5NDguOTkxIDgxLjg4ODUgOTQxLjAzNyA3Ny41Nzk4IDkzMi4wODggNzQuNTk2OUM5MjMuNDcxIDcxLjI4MjUgOTE0LjM1NiA2OS42MjU0IDkwNC43NDQgNjkuNjI1NEM4ODcuMTc4IDY5LjYyNTQgODcyLjI2MyA3My4xMDU1IDg2MCA4MC4wNjU2Qzg0Ny43MzcgODYuNjk0NCA4MzcuNzk0IDk1LjgwODkgODMwLjE3MSAxMDcuNDA5QzgyMi41NDggMTE4LjY3OCA4MTYuOTEzIDEzMS42MDQgODEzLjI2OCAxNDYuMTg3QzgwOS45NTMgMTYwLjc3MSA4MDguMjk2IDE3NS44NTEgODA4LjI5NiAxOTEuNDI5QzgwOC4yOTYgMjA2LjM0MyA4MDkuOTUzIDIyMC45MjcgODEzLjI2OCAyMzUuMTc4QzgxNi45MTMgMjQ5LjA5OSA4MjIuNTQ4IDI2MS42OTMgODMwLjE3MSAyNzIuOTYyQzgzNy43OTQgMjg0LjIzMSA4NDcuNzM3IDI5My4zNDYgODYwIDMwMC4zMDZDODcyLjI2MyAzMDYuOTM1IDg4Ny4xNzggMzEwLjI0OSA5MDQuNzQ0IDMxMC4yNDlDOTI4LjYwOCAzMTAuMjQ5IDk0Ny4xNjggMzAyLjk1NyA5NjAuNDI2IDI4OC4zNzRDOTc0LjAxNSAyNzMuNzkxIDk4Mi4zMDEgMjU0LjU2NyA5ODUuMjg0IDIzMC43MDRIMTA2MC44NUMxMDU4Ljg2IDI1My4yNDIgMTA1My43MyAyNzMuNDU5IDEwNDUuNDQgMjkxLjM1N0MxMDM3LjE1IDMwOC45MjMgMTAyNi4yMiAzMjQuMDA0IDEwMTIuNjMgMzM2LjU5OEM5OTkuMDM4IDM0OS4xOTMgOTgzLjEyOSAzNTguODA1IDk2NC45IDM2NS40MzNDOTQ2LjY3MSAzNzIuMDYyIDkyNi42MTkgMzc1LjM3NiA5MDQuNzQ0IDM3NS4zNzZaTTEwODkuMjkgMTIuNDUyNEgxMTY3LjM1VjE1NC42MzlMMTMwNi4wNSAxMi40NTI0SDE0MDMuNUwxMjUwLjM3IDE2MS4xMDJMMTQxNi45MiAzNjcuNDIySDEzMTguOThMMTE5My43IDIwOS44MjNMMTE2Ny4zNSAyMzguMTYxVjM2Ny40MjJIMTA4OS4yOVYxMi40NTI0Wk0xNTIwLjE3IDEyLjQ1MjRIMTYwMC4yMUwxNzMyLjk1IDM2Ny40MjJIMTY1MS45MkwxNjI1LjA3IDI4OC4zNzRIMTQ5Mi4zM0wxNDY0LjQ5IDM2Ny40MjJIMTM4NS45NEwxNTIwLjE3IDEyLjQ1MjRaTTE2MDQuNjkgMjMwLjIwN0wxNTU5Ljk0IDk5Ljk1MTlIMTU1OC45NUwxNTEyLjcxIDIzMC4yMDdIMTYwNC42OVoiLz4KPC9kZWZzPgo8L3N2Zz4K" alt="" />
+    </div>
+
+    <!-- Top-Right Black Close Button -->
+    <button type="button" class="close-btn" id="closeBtn" aria-label="В начало">
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" />
+      </svg>
+    </button>
+
+    <!-- Unified Stage (exact width --fw and 9:16 card from суфле.html) -->
+    <div class="stage-col">
+      <div class="frame" id="stage">
+        <!-- State 1: Start Dropzone -->
+        <div class="view dropzone-view" id="viewDropzone" role="button" tabindex="0" aria-label="Нажми или перетащи фото">
+          <div class="avatar-ring">
+            <svg viewBox="0 0 200 200" fill="#ffffff" aria-hidden="true">
+              <path d="M62 72 C58 55 58 38 62 24 C69 36 77 45 84 48 C89 46 95 45 100 45 C105 45 111 46 116 48 C123 45 131 36 138 24 C142 38 142 55 138 72 C142 79 144 88 144 97 C144 123 125 144 100 144 C75 144 56 123 56 97 C56 88 58 79 62 72 Z" />
+              <path d="M22 200 C26 154 58 128 100 128 C142 128 174 154 178 200 Z" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- State 2: Live Camera / Photo Mask View -->
+        <div class="view camera-view" id="viewCamera" hidden>
+          <div class="media-layer mirrored" id="mediaLayer">
+            <video id="video" playsinline autoplay muted></video>
+            <canvas id="photoCanvas"></canvas>
+            <canvas id="glCanvas"></canvas>
+          </div>
+
+          <div class="face-hint" id="faceHint">Покажите лицо</div>
+          <div class="scan-pill" id="scanPill" hidden>Запуск…</div>
+          <div class="flash" id="flash"></div>
+
+          <div class="card-tools">
+            <button class="mini-btn" id="flipBtn" type="button" title="Сменить камеру" aria-label="Сменить камеру">
+              <svg viewBox="0 0 24 24">
+                <path d="M4.2 10.4A8 8 0 0 1 18.6 7.5"></path>
+                <path d="M19.2 3.6v4.3h-4.3"></path>
+                <path d="M19.8 13.6A8 8 0 0 1 5.4 16.5"></path>
+                <path d="M4.8 20.4v-4.3h4.3"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="bottom-dock">
+            <div class="carousel-shell">
+              <div class="center-ring"></div>
+              <div class="carousel" id="carousel" role="listbox" aria-label="Выбор маски"></div>
+            </div>
+            <span class="mask-label" id="maskLabel"></span>
+          </div>
+        </div>
+
+        <!-- State 3: Closing / Result Screen ("Закрывашка") -->
+        <div class="view result-view" id="viewResult" hidden>
+          <img id="resultImg" alt="Снимок в маске" />
+        </div>
+      </div>
+
+      <!-- ONE Unified Bottom Action Bar (EXACT суфле.html sizing: --fw, height 48px, gap 8px) -->
+      <div class="actions" id="actionsBar">
+        <button type="button" class="pill pill-black" id="btnPrimary">Сделать селфи</button>
+        <button type="button" class="pill pill-yellow" id="btnSecondary">Загрузить фото</button>
+      </div>
+    </div>
+
+    <input type="file" id="photoInput" accept="image/*" hidden />
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- Desktop Share Fallback Sheet (matches суфле.html) -->
+  <div class="modal" id="shareModal" hidden>
+    <div class="sheet">
+      <img id="outImg" alt="Снимок в маске" />
+      <p>На телефоне удерживай картинку → «Сохранить». На компьютере нажми «Скачать PNG».</p>
+      <div class="sheet-actions">
+        <a class="pill pill-yellow" id="dlLink" download="maska-2027.png" href="#">Скачать PNG</a>
+        <button type="button" class="pill pill-black" id="closeShareModal">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function applyInitialFrameSize() {
+        var vw = window.innerWidth;
+        var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        var padX = 32;
+        var padY = 36 + 48 + 16; // top/bottom safe padding (18+18) + actions height (48) + gap (16)
+        var availW = Math.max(200, vw - padX);
+        var availH = Math.max(300, vh - padY);
+        var ratio = 16 / 9;
+        var h = availH;
+        var w = h / ratio;
+        if (w > availW) {
+          w = availW;
+          h = w * ratio;
+        }
+        w = Math.min(w, 420);
+        h = w * ratio;
+        document.documentElement.style.setProperty("--fw", Math.round(w) + "px");
+        document.documentElement.style.setProperty("--fh", Math.round(h) + "px");
+      }
+      applyInitialFrameSize();
+      window.addEventListener("resize", applyInitialFrameSize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", applyInitialFrameSize);
+      }
+    })();
+  </script>
+
+  <script src="mask-images.js?v=20261223end8"></script>
+  <script src="vendor/mediapipe/vision_bundle.js"></script>
+  <script>
+  (() => {
+    "use strict";
+    const { FilesetResolver, FaceLandmarker } = window.MPVision;
+
+    const MASKS = [
+      { id: "none", name: "Без маски", src: null },
+      ...window.MASKS,
+    ];
+
+    // DOM Elements
+    const stage = document.getElementById("stage");
+    const closeBtn = document.getElementById("closeBtn");
+    const viewDropzone = document.getElementById("viewDropzone");
+    const viewCamera = document.getElementById("viewCamera");
+    const viewResult = document.getElementById("viewResult");
+    const resultImg = document.getElementById("resultImg");
+    const mediaLayer = document.getElementById("mediaLayer");
+    const video = document.getElementById("video");
+    const photoCanvas = document.getElementById("photoCanvas");
+    const photoCtx = photoCanvas.getContext("2d");
+    const glCanvas = document.getElementById("glCanvas");
+    const faceHint = document.getElementById("faceHint");
+    const scanPill = document.getElementById("scanPill");
+    const flash = document.getElementById("flash");
+    const carousel = document.getElementById("carousel");
+    const maskLabel = document.getElementById("maskLabel");
+    const flipBtn = document.getElementById("flipBtn");
+    const btnPrimary = document.getElementById("btnPrimary");
+    const btnSecondary = document.getElementById("btnSecondary");
+    const photoInput = document.getElementById("photoInput");
+    const toast = document.getElementById("toast");
+    const shareModal = document.getElementById("shareModal");
+    const outImg = document.getElementById("outImg");
+    const dlLink = document.getElementById("dlLink");
+    const closeShareModal = document.getElementById("closeShareModal");
+
+    // ------------------------------------------------------------------
+    // Exact 9:16 Card Sizing from суфле.html
+    // ------------------------------------------------------------------
+    let frameW = 320;
+    let frameH = 569;
+
+    function updateFrameSize() {
+      const vw = window.innerWidth;
+      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const mob = window.innerWidth <= 680 || (vh > vw && vw <= 900);
+      const padX = mob ? 20 : 32;
+      const padY = mob ? 76 : 36 + 48 + 16; // поля + кнопки 48px + зазор
+      const availW = Math.max(200, vw - padX);
+      const availH = Math.max(300, vh - padY);
+      const ratio = 16 / 9;
+      let h = availH;
+      let w = h / ratio;
+      if (w > availW) {
+        w = availW;
+        h = w * ratio;
+      }
+      w = Math.min(w, 420);
+      h = w * ratio;
+      if (mob) { w = availW; h = availH; } // телефон: карточка почти на весь экран
+      frameW = Math.round(w);
+      frameH = Math.round(h);
+      document.documentElement.style.setProperty("--fw", frameW + "px");
+      document.documentElement.style.setProperty("--fh", frameH + "px");
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(frameW, frameH, false);
+      camera.left = 0;
+      camera.right = frameW;
+      camera.top = 0;
+      camera.bottom = -frameH;
+      camera.updateProjectionMatrix();
+
+      photoCanvas.width = Math.round(frameW * dpr);
+      photoCanvas.height = Math.round(frameH * dpr);
+
+      if (appState === "camera" && isStaticPhoto && staticImage) {
+        renderStaticPhoto();
+      }
+    }
+
+    let toastTimer = 0;
+    function showToast(msg, ms = 2800) {
+      clearTimeout(toastTimer);
+      if (!msg) { toast.hidden = true; return; }
+      toast.textContent = msg;
+      toast.hidden = false;
+      toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
+    }
+
+    // ------------------------------------------------------------------
+    // Объёмная маска: жёсткая 3D-форма, которая надевается на лицо по глазам и рту
+    // ------------------------------------------------------------------
+    // Все размеры внутри маски измеряются в расстояниях между глазами, начало координат между глазами.
+    const LEFT_EYE_IDX = [33, 133, 159, 145];
+    const RIGHT_EYE_IDX = [362, 263, 386, 374];
+    const MOUTH_IDX = [61, 291, 13];
+    const HOLD_MS = 900; // сколько маска держится на месте, если лицо на миг потерялось
+
+    const MAX_FACES = 2;
+    const renderer = new THREE.WebGLRenderer({
+      canvas: glCanvas,
+      alpha: true,
+      antialias: true,
+      preserveDrawingBuffer: true,
+    });
+    renderer.setClearColor(0x000000, 0);
+
+    const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -6000, 6000);
+    const scene = new THREE.Scene();
+
+    const textureLoader = new THREE.TextureLoader();
+    const maskTextures = new Map();
+    function getMaskTexture(m) {
+      if (!m || !m.src) return null;
+      if (!maskTextures.has(m.id)) {
+        const tex = textureLoader.load(m.src, () => {
+          if (appState === "camera" && isStaticPhoto) renderStaticPhoto();
+        });
+        tex.flipY = false;
+        tex.anisotropy = 4;
+        maskTextures.set(m.id, tex);
+      }
+      return maskTextures.get(m.id);
+    }
+
+    // Треугольники сетки лица: на них ложится тень, ими же закрывается изнанка маски
+    let faceTriangles = [];
+    function buildTriangleTopology() {
+      const tess = FaceLandmarker.FACE_LANDMARKS_TESSELATION || [];
+      const adj = Array.from({ length: 468 }, () => new Set());
+      for (const e of tess) {
+        if (e.start < 468 && e.end < 468) {
+          adj[e.start].add(e.end);
+          adj[e.end].add(e.start);
+        }
+      }
+      faceTriangles = [];
+      for (let a = 0; a < 468; a++) {
+        for (const b of adj[a]) {
+          if (b <= a) continue;
+          for (const c of adj[b]) if (c > b && adj[a].has(c)) faceTriangles.push(a, b, c);
+        }
+      }
+    }
+
+    // Подгонка картинки под лицо: растяжение от прорезей к краям, высота рта, открытая челюсть
+    const FIT_GLSL = `
+      uniform vec2 uEyes;    // середина между прорезями, доли картинки
+      uniform vec2 uTilt;    // наклон линии глаз на картинке
+      uniform float uDist;   // расстояние между прорезями
+      uniform vec4 uWide;    // общий рост, растяжение краёв, край прорезей, край маски
+      uniform vec3 uTall;    // растяжение вниз, рот на маске, челюсть
+      float edgeStretch(float y) { return mix(uWide.y, 1.0, smoothstep(-0.5, -1.3, y)); }
+      vec2 fit(vec2 t) {
+        vec2 p = (t - uEyes) / uDist;
+        p = vec2(p.x * uTilt.x + p.y * uTilt.y, -p.x * uTilt.y + p.y * uTilt.x);
+        float a = abs(p.x), e = edgeStretch(p.y);
+        float x = min(a, uWide.z) + clamp(a - uWide.z, 0.0, uWide.w - uWide.z) * e + max(a - uWide.w, 0.0);
+        float y = p.y * (p.y > 0.0 ? uTall.x : uWide.x);
+        y += uTall.z * smoothstep(uTall.y - 0.05, uTall.y + 0.12, p.y);
+        return vec2(sign(p.x) * x * uWide.x, y);
+      }
+      vec2 unfit(vec2 q) {
+        float y = q.y > 0.0 ? q.y / uTall.x : q.y / uWide.x;
+        float a = abs(q.x) / uWide.x, e = edgeStretch(y);
+        float rim = uWide.z + (uWide.w - uWide.z) * e;
+        float x = a < uWide.z ? a : a < rim ? uWide.z + (a - uWide.z) / e : uWide.w + a - rim;
+        vec2 p = vec2(sign(q.x) * x, y);
+        p = vec2(p.x * uTilt.x - p.y * uTilt.y, p.x * uTilt.y + p.y * uTilt.x);
+        return p * uDist + uEyes;
+      }
+    `;
+
+    const MASK_VERTEX = FIT_GLSL + `
+      uniform vec2 uNose;
+      uniform vec3 uNoseSize;
+      uniform float uBack;
+      varying vec2 vUv;
+      varying vec3 vRest;
+      varying vec3 vTurned;
+      vec3 shape(vec2 t) {
+        vec2 q = fit(t);
+        vec2 n = fit(uNose);
+        float a = abs(q.x) / 1.1;
+        float z = 0.16 - 0.5 * (a < 1.0 ? pow(a, 2.2) : 1.0 + 0.9 * (a - 1.0)); // огибает голову
+        float up = clamp(-q.y / 1.4, 0.0, 1.0), down = clamp(q.y / 1.8, 0.0, 1.3);
+        z -= 0.24 * up * up + 0.16 * down * down;
+        vec2 d = (q - n) / uNoseSize.xy;
+        vec2 real = (q - vec2(0.0, 0.62)) / vec2(0.34, 0.5); // место для настоящего носа под маской
+        float bump = uNoseSize.z * exp(-dot(d, d)), room = 0.62 * exp(-dot(real, real));
+        z += pow(pow(bump, 4.0) + pow(room, 4.0), 0.25);
+        return vec3(q.x, -q.y, z);
+      }
+      void main() {
+        vec2 t = vec2(uv.x, 1.0 - uv.y);
+        vec3 p = shape(t);
+        vec3 n = normalize(cross(shape(t + vec2(0.012, 0.0)) - p, shape(t - vec2(0.0, 0.012)) - p));
+        vUv = t;
+        vRest = n;
+        vTurned = normalize(mat3(modelViewMatrix) * n);
+        p.z -= uBack;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `;
+
+    const MASK_FRAGMENT = `
+      uniform sampler2D uMap;
+      uniform float uEdge;
+      varying vec2 vUv;
+      varying vec3 vRest;
+      varying vec3 vTurned;
+      const vec3 LIGHT = vec3(-0.34, 0.5, 0.796);
+      const vec3 HALFWAY = vec3(-0.18, 0.264, 0.948);
+      void main() {
+        vec4 c = texture2D(uMap, vUv);
+        if (c.a < 0.3) discard;
+        if (uEdge > 0.0 || !gl_FrontFacing) { // торец и изнанка: тёмное папье-маше
+          float g = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+          gl_FragColor = vec4(mix(vec3(g), c.rgb, 0.5) * vec3(0.5, 0.44, 0.38) * (1.0 - uEdge * 0.35), c.a);
+          return;
+        }
+        // свет на фотографии маски уже есть, добавляем только то, что меняется при повороте
+        float shade = 1.0 + 0.6 * (dot(vTurned, LIGHT) - dot(vRest, LIGHT));
+        float gloss = pow(max(dot(vTurned, HALFWAY), 0.0), 36.0) - pow(max(dot(vRest, HALFWAY), 0.0), 36.0);
+        gl_FragColor = vec4(c.rgb * clamp(shade, 0.5, 1.3) + max(gloss, 0.0) * 0.12, c.a);
+      }
+    `;
+
+    const SHADOW_VERTEX = `
+      varying vec2 vAt;
+      void main() {
+        vAt = vec2(position.x, -position.y);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, min(position.z, 0.0) - 0.45, 1.0); // нос прижат, чтобы не протыкал маску
+      }
+    `;
+    const SHADOW_FRAGMENT = FIT_GLSL + `
+      uniform sampler2D uMap;
+      varying vec2 vAt;
+      void main() {
+        float s = 0.0;
+        for (int i = 0; i < 12; i++) {
+          float r = 0.035 + 0.075 * float(i) / 12.0, a = float(i) * 2.4;
+          vec2 t = unfit(vAt + vec2(-0.03, -0.07) + r * vec2(cos(a), sin(a)));
+          vec2 inside = step(vec2(0.0), t) * step(t, vec2(1.0));
+          s += texture2D(uMap, t).a * inside.x * inside.y;
+        }
+        gl_FragColor = vec4(0.05, 0.02, 0.0, s / 12.0 * 0.5);
+      }
+    `;
+
+    const maskGeometry = new THREE.PlaneGeometry(1, 1, 64, 64);
+    const EDGES = [0.1, 0.075, 0.05, 0.025]; // слои торца, от дальнего к ближнему
+
+    function createRig() {
+      const uniforms = {
+        uMap: { value: null },
+        uEyes: { value: new THREE.Vector2() },
+        uTilt: { value: new THREE.Vector2(1, 0) },
+        uDist: { value: 0.3 },
+        uWide: { value: new THREE.Vector4(1, 1, 0.7, 1) },
+        uTall: { value: new THREE.Vector3(1, 1, 0) },
+        uNose: { value: new THREE.Vector2() },
+        uNoseSize: { value: new THREE.Vector3(0.25, 0.3, 0.35) },
+      };
+      const group = new THREE.Group();
+      group.visible = false;
+      scene.add(group);
+
+      const faceGeo = new THREE.BufferGeometry();
+      faceGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(468 * 3), 3));
+      const add = (geo, material, order) => {
+        const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, ...material }));
+        mesh.frustumCulled = false;
+        mesh.renderOrder = order;
+        group.add(mesh);
+      };
+      add(faceGeo, { uniforms, vertexShader: SHADOW_VERTEX, fragmentShader: SHADOW_FRAGMENT }, 0);
+      [...EDGES, 0].forEach((back, i) => add(maskGeometry, {
+        uniforms: { ...uniforms, uBack: { value: back }, uEdge: { value: back * 10 } },
+        vertexShader: MASK_VERTEX,
+        fragmentShader: MASK_FRAGMENT,
+      }, i + 1));
+      return { group, uniforms, faceGeo, pose: null, seen: 0 };
+    }
+    const faceRigs = Array.from({ length: MAX_FACES }, createRig);
+
+    function hideRig(rig) {
+      rig.group.visible = false;
+      rig.pose = null;
+    }
+
+    function ensureTopologyOnRigs() {
+      faceRigs.forEach((rig) => { if (!rig.faceGeo.index) rig.faceGeo.setIndex(faceTriangles); });
+    }
+
+    function applyActiveMaskToRigs() {
+      const m = MASKS[activeIndex];
+      const tex = getMaskTexture(m);
+      [1, -1, 2].forEach((step) => getMaskTexture(MASKS[activeIndex + step])); // соседние готовим заранее
+      if (!tex) return;
+      const [lx, ly] = m.leftEye, [rx, ry] = m.rightEye;
+      const dist = Math.hypot(rx - lx, ry - ly);
+      const cos = (rx - lx) / dist, sin = (ry - ly) / dist;
+      const cx = (lx + rx) / 2, cy = (ly + ry) / 2;
+      faceRigs.forEach(({ uniforms: u }) => {
+        u.uMap.value = tex;
+        u.uEyes.value.set(cx, cy);
+        u.uTilt.value.set(cos, sin);
+        u.uDist.value = dist;
+        u.uNose.value.set(m.nose[0], m.nose[1]);
+        u.uNoseSize.value.set(...m.noseSize);
+        u.uTall.value.y = ((m.mouth[1] - cy) * cos - (m.mouth[0] - cx) * sin) / dist;
+      });
+    }
+
+    function getCoverTransform(sw, sh, cw, ch) {
+      const srcRatio = sw / sh;
+      const dstRatio = cw / ch;
+      let drawW, drawH, offsetX, offsetY;
+      if (srcRatio > dstRatio) {
+        drawH = ch; drawW = ch * srcRatio; offsetX = (cw - drawW) / 2; offsetY = 0;
+      } else {
+        drawW = cw; drawH = cw / srcRatio; offsetX = 0; offsetY = (ch - drawH) / 2;
+      }
+      return { drawW, drawH, offsetX, offsetY };
+    }
+
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    // Доля пути к новому значению: в покое сглаживает дрожь, в движении почти не отстаёт
+    const follow = (dt, hz) => 1 - Math.exp(-2 * Math.PI * hz * dt);
+    const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+    // Лицо из распознавания: точки в пикселях карточки и поворот головы
+    function readFace({ points, matrix }, tf) {
+      const at = (i) => vec(tf.offsetX + points[i].x * tf.drawW, -(tf.offsetY + points[i].y * tf.drawH), -points[i].z * tf.drawW);
+      const mean = (idx) => idx.reduce((s, i) => s.add(at(i)), vec()).divideScalar(idx.length);
+      const turn = new THREE.Matrix4().fromArray(matrix);
+      const q = new THREE.Quaternion();
+      turn.decompose(vec(), q, vec());
+      const eyeL = mean(LEFT_EYE_IDX), eyeR = mean(RIGHT_EYE_IDX);
+      return { at, q, eyeL, eyeR, mouth: mean(MOUTH_IDX), mid: eyeL.clone().add(eyeR).multiplyScalar(0.5) };
+    }
+
+    // dt = 0: снимок, без сглаживания
+    function updateRig(rig, face, tf, dt) {
+      const f = readFace(face, tf);
+      const fresh = !rig.pose || !dt;
+      if (fresh) rig.pose = { q: f.q.clone(), c: vec(), d: 0, mouth: vec(), chin: 0, half: 0, jaw: 0, vc: 0 };
+      const p = rig.pose;
+
+      if (!fresh) p.q.slerp(f.q, follow(dt, 2.5 + 40 * p.q.angleTo(f.q)));
+      const back = f.q.clone().invert();
+      const axisX = vec(1, 0, 0).applyQuaternion(f.q);
+      const frontal = axisX.x * Math.abs(vec(0, 1, 0).applyQuaternion(f.q).y);
+
+      // Пропорции лица меряем, пока оно смотрит в камеру, и помним при повороте
+      const span = f.eyeL.distanceTo(f.eyeR);
+      const local = (v) => v.clone().sub(f.mid).applyQuaternion(back).divideScalar(span);
+      const k = fresh ? 1 : frontal > 0.85 ? follow(dt, 0.8) : 0;
+      if (k) {
+        p.mouth.lerp(local(f.mouth), k);
+        const gap = f.at(13).distanceTo(f.at(14)) / span; // подбородок без учёта открытого рта
+        p.chin += (-local(f.at(152)).y - gap - p.chin) * k;
+        p.half += ((local(f.at(454)).x - local(f.at(234)).x) / 2 - p.half) * k;
+      }
+
+      // Размер и место: наилучшее совпадение глаз и рта сразу, поэтому работает и в профиль
+      const model = [vec(-0.5, 0, 0), vec(0.5, 0, 0), p.mouth.clone()].map((v) => v.applyQuaternion(f.q));
+      const seen = [f.eyeL, f.eyeR, f.mouth];
+      const weight = [1, 1, 0.6], sum = 2.6;
+      const mean = (list) => list.reduce((s, v, i) => s.addScaledVector(v, weight[i] / sum), vec());
+      const mm = mean(model), ms = mean(seen);
+      let up = 0, down = 0;
+      model.forEach((v, i) => {
+        const ax = v.x - mm.x, ay = v.y - mm.y;
+        up += weight[i] * (ax * (seen[i].x - ms.x) + ay * (seen[i].y - ms.y));
+        down += weight[i] * (ax * ax + ay * ay);
+      });
+      const d = Math.max(4, up / Math.max(down, 1e-4));
+      const cx = ms.x - mm.x * d, cy = ms.y - mm.y * d;
+      if (fresh) {
+        p.d = d;
+        p.c.set(cx, cy, 0);
+      } else {
+        p.d += (d - p.d) * follow(dt, 1.6 + 30 * Math.abs(d / p.d - 1));
+        const off = Math.hypot(cx - p.c.x, cy - p.c.y) / p.d;
+        const kc = follow(dt, 3 + 200 * off);
+        p.c.x += (cx - p.c.x) * kc;
+        p.c.y += (cy - p.c.y) * kc;
+      }
+
+      const open = f.at(13).distanceTo(f.at(14)) / d;
+      p.jaw += (clamp((open - 0.05) * 0.8, 0, 0.5) - p.jaw) * (fresh ? 1 : follow(dt, 6));
+
+      fitToFace(rig, p);
+      rig.group.position.copy(p.c);
+      rig.group.quaternion.copy(p.q);
+      rig.group.scale.setScalar(p.d);
+      const inv = p.q.clone().invert();
+      const pos = rig.faceGeo.attributes.position;
+      const mid = f.mid.clone().setX(p.c.x).setY(p.c.y);
+      for (let i = 0; i < 468; i++) {
+        const v = f.at(i).sub(mid).applyQuaternion(inv).divideScalar(p.d);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      pos.needsUpdate = true;
+      rig.group.visible = !!MASKS[activeIndex].src;
+      rig.seen = performance.now();
+    }
+
+    // Маска уже лица: растёт целиком и ещё немного от прорезей к краям. Рот маски приходит на рот.
+    function fitToFace(rig, p) {
+      const m = MASKS[activeIndex];
+      if (!m.src) return;
+      const u = rig.uniforms;
+      const inner = 0.5 + m.eyeHalf + 0.04;
+      const half = Math.max(m.half, inner + 0.08);
+      const need = clamp(p.half, 0.9, 1.4) * 1.06 / half;
+      const grow = clamp(Math.sqrt(need), 1, 1.1);
+      const edge = clamp((need * half / grow - inner) / (half - inner), 1, 1.7);
+      u.uWide.value.set(grow, edge, inner, half);
+      u.uTall.value.x = m.bottom ? clamp(p.chin * 1.02 / m.bottom, 0.8, 1.4) : clamp(-p.mouth.y / u.uTall.value.y, 0.78, 1.3);
+      u.uTall.value.z = p.jaw;
+    }
+
+    // Каждое лицо остаётся за своей маской, даже если порядок лиц поменялся
+    function placeMasks(faces, tf, dt) {
+      const free = new Set(faceRigs);
+      const now = performance.now();
+      const queue = faces.map((face) => {
+        const a = face.points[33], b = face.points[263];
+        const x = tf.offsetX + (a.x + b.x) / 2 * tf.drawW, y = -(tf.offsetY + (a.y + b.y) / 2 * tf.drawH);
+        const near = faceRigs.map((rig) => ({ rig, far: rig.pose ? Math.hypot(rig.pose.c.x - x, rig.pose.c.y - y) / rig.pose.d : 3 }));
+        return { face, near: near.sort((m, n) => m.far - n.far) };
+      }).sort((m, n) => m.near[0].far - n.near[0].far);
+      for (const { face, near } of queue) {
+        const hit = near.find((n) => free.has(n.rig));
+        if (!hit) continue;
+        free.delete(hit.rig);
+        if (hit.far > 3) hit.rig.pose = null; // другое лицо, а не то же после движения
+        updateRig(hit.rig, face, tf, dt);
+      }
+      free.forEach((rig) => { if (!dt || now - rig.seen > HOLD_MS) hideRig(rig); });
+    }
+
+    // Кадр камеры копируем и показываем ровно тот, на котором найдено лицо: маска не отстаёт от движения
+    const liveFrame = document.createElement("canvas");
+    function grabFrame() {
+      if (liveFrame.width !== video.videoWidth) liveFrame.width = video.videoWidth;
+      if (liveFrame.height !== video.videoHeight) liveFrame.height = video.videoHeight;
+      liveFrame.getContext("2d").drawImage(video, 0, 0);
+    }
+    function showFrame() {
+      const tf = getCoverTransform(liveFrame.width, liveFrame.height, photoCanvas.width, photoCanvas.height);
+      photoCtx.drawImage(liveFrame, tf.offsetX, tf.offsetY, tf.drawW, tf.drawH);
+    }
+
+    const toFaces = (res) => (res.faceLandmarks || []).map((points, i) => ({
+      points, matrix: res.facialTransformationMatrixes[i].data,
+    }));
+
+    // Фото: мелкие лица ищем по частям кадра, найденное уточняем крупным планом
+    function detectOnPhoto(img) {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const c = document.createElement("canvas");
+      const look = (x, y, cw, ch) => {
+        const k = Math.min(1, 1280 / Math.max(cw, ch));
+        c.width = Math.round(cw * k);
+        c.height = Math.round(ch * k);
+        c.getContext("2d").drawImage(img, x, y, cw, ch, 0, 0, c.width, c.height);
+        return toFaces(faceLandmarker.detect(c)).map(({ points, matrix }) => ({
+          matrix,
+          points: points.map((p) => ({ x: (x + p.x * cw) / w, y: (y + p.y * ch) / h, z: p.z * cw / w })),
+        }));
+      };
+      let faces = look(0, 0, w, h);
+      for (const part of [0.6, 0.35]) {
+        for (let y = 0; y <= 1 - part + 0.01 && !faces.length; y += part / 2) {
+          for (let x = 0; x <= 1 - part + 0.01 && !faces.length; x += part / 2) faces = look(x * w, y * h, part * w, part * h);
+        }
+      }
+      return faces.map((face) => {
+        const xs = face.points.map((p) => p.x * w), ys = face.points.map((p) => p.y * h);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const r = Math.max(x1 - x0, y1 - y0);
+        if (r > 0.4 * Math.max(w, h)) return face;
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        const close = look(cx - r, cy - r, r * 2, r * 2)
+          .map((f) => ({ f, far: Math.hypot(f.points[1].x * w - face.points[1].x * w, f.points[1].y * h - face.points[1].y * h) }))
+          .sort((a, b) => a.far - b.far)[0];
+        return close && close.far < r * 0.4 ? close.f : face;
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // App State Machine: 'dropzone' | 'camera' | 'result'
+    // ------------------------------------------------------------------
+    let appState = "dropzone";
+    let faceLandmarker = null;
+    let faceLandmarkerMode = "VIDEO";
+    let stream = null;
+    let facingMode = "user";
+    let activeIndex = 1;
+    let isStaticPhoto = false;
+    let staticImage = null;
+    let staticFaces = [];
+    let rafId = null;
+    let lastVideoTime = -1;
+    let lastFaces = [];
+    let lastCapturedUrl = null;
+    let noFaceFrames = 0;
+
+    function stopCameraStream() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      video.srcObject = null;
+    }
+
+    function setAppState(next) {
+      appState = next;
+      if (next !== "camera") {
+        stopCameraStream();
+      }
+
+      viewDropzone.hidden = next !== "dropzone";
+      viewCamera.hidden = next !== "camera";
+      viewResult.hidden = next !== "result";
+
+      if (next === "dropzone") {
+        btnPrimary.textContent = "Сделать селфи";
+        btnSecondary.textContent = "Загрузить фото";
+      } else if (next === "camera") {
+        btnPrimary.textContent = "Сделать снимок";
+        btnSecondary.textContent = isStaticPhoto ? "Включить камеру" : "Загрузить фото";
+        flipBtn.hidden = isStaticPhoto;
+        requestAnimationFrame(() => scrollToMask(activeIndex, false));
+      } else if (next === "result") {
+        btnPrimary.textContent = "Поделиться";
+        btnSecondary.textContent = "Еще раз";
+      }
+    }
+
+    function syncMirrorState() {
+      mediaLayer.classList.toggle("mirrored", !isStaticPhoto && facingMode === "user");
+    }
+
+    // Модель берём файлами с сайта; с диска (file://) или при сбое — из vendor/mediapipe/local.js
+    async function createLandmarker(mode) {
+      const sources = [];
+      if (location.protocol !== "file:") {
+        sources.push(async () => ({
+          vision: await FilesetResolver.forVisionTasks(new URL("vendor/mediapipe", location.href).href),
+          model: { modelAssetPath: new URL("vendor/mediapipe/face_landmarker.task", location.href).href },
+        }));
+      }
+      sources.push(async () => {
+        await GiftCam.script("vendor/mediapipe/local.js");
+        const L = window.MP_LOCAL;
+        const url = (b64, type) => URL.createObjectURL(new Blob([GiftCam.bytes(b64)], { type }));
+        return {
+          vision: { wasmLoaderPath: url(L.js, "text/javascript"), wasmBinaryPath: url(L.wasm, "application/wasm") },
+          model: { modelAssetBuffer: GiftCam.bytes(L.model) },
+        };
+      });
+      let error;
+      for (const source of sources) {
+        for (const delegate of ["GPU", "CPU"]) {
+          try {
+            const { vision, model } = await source();
+            return await FaceLandmarker.createFromOptions(vision, {
+              baseOptions: { ...model, delegate },
+              runningMode: mode,
+              numFaces: MAX_FACES,
+              minFaceDetectionConfidence: 0.45,
+              minFacePresenceConfidence: 0.3, // ниже порог: лицо не теряется при повороте
+              minTrackingConfidence: 0.3,
+              outputFacialTransformationMatrixes: true,
+            });
+          } catch (e) {
+            error = e;
+          }
+        }
+      }
+      throw error;
+    }
+
+    async function initFaceLandmarker(mode = "VIDEO") {
+      if (faceLandmarker) {
+        if (faceLandmarkerMode !== mode) {
+          await faceLandmarker.setOptions({ runningMode: mode });
+          faceLandmarkerMode = mode;
+        }
+        return faceLandmarker;
+      }
+      faceLandmarker = await createLandmarker(mode);
+      faceLandmarkerMode = mode;
+      buildTriangleTopology();
+      ensureTopologyOnRigs();
+      return faceLandmarker;
+    }
+
+    async function openLiveCamera() {
+      isStaticPhoto = false;
+      staticImage = null;
+      staticFaces = [];
+      video.style.display = "block";
+      photoCtx.clearRect(0, 0, photoCanvas.width, photoCanvas.height);
+      photoCanvas.style.display = "block";
+      syncMirrorState();
+      setAppState("camera");
+      scanPill.textContent = "Запуск камеры";
+      scanPill.hidden = false;
+
+      faceRigs.forEach(hideRig);
+
+      try {
+        stream = await GiftCam.open({
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        video.srcObject = stream;
+        await video.play();
+        updateFrameSize();
+        startRenderLoop();
+
+        scanPill.textContent = "Загрузка маски";
+        await initFaceLandmarker("VIDEO");
+        scanPill.hidden = true;
+      } catch (err) {
+        console.warn("Camera error:", err);
+        const live = !!stream; // камера есть, не загрузилась маска
+        stopCameraStream();
+        scanPill.hidden = true;
+        setAppState("dropzone");
+        if (live) showToast("Маска не загрузилась. Обнови страницу", 6000);
+        else GiftCam.explain(err, viewDropzone, handlePhotoUpload);
+      }
+    }
+
+    function startRenderLoop() {
+      let before = performance.now();
+      const tick = () => {
+        if (appState !== "camera" || isStaticPhoto) return;
+        rafId = requestAnimationFrame(tick);
+        if (video.readyState < 2) return;
+
+        const now = performance.now();
+        const dt = clamp((now - before) / 1000, 0.001, 0.2);
+        before = now;
+        const tf = getCoverTransform(video.videoWidth, video.videoHeight, frameW, frameH);
+        if (faceLandmarker && faceLandmarkerMode === "VIDEO" && video.currentTime !== lastVideoTime) {
+          lastVideoTime = video.currentTime;
+          grabFrame();
+          try {
+            const res = faceLandmarker.detectForVideo(liveFrame, now);
+            const faces = toFaces(res);
+            if (faces.length > 0) {
+              noFaceFrames = 0;
+              faceHint.classList.remove("visible");
+              lastFaces = faces;
+            } else {
+              noFaceFrames++;
+              lastFaces = [];
+            }
+          } catch (e) {}
+        }
+
+        placeMasks(lastFaces, tf, dt);
+        if (faceLandmarker) showFrame();
+
+        if (noFaceFrames > 18 && scanPill.hidden) {
+          faceHint.textContent = "Покажите лицо";
+          faceHint.classList.add("visible");
+        }
+        renderer.render(scene, camera);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function renderStaticPhoto() {
+      if (!staticImage) return;
+      const cw = photoCanvas.width;
+      const ch = photoCanvas.height;
+      const tfDpr = getCoverTransform(staticImage.naturalWidth, staticImage.naturalHeight, cw, ch);
+      photoCtx.clearRect(0, 0, cw, ch);
+      photoCtx.fillStyle = "#141414";
+      photoCtx.fillRect(0, 0, cw, ch);
+      photoCtx.drawImage(staticImage, tfDpr.offsetX, tfDpr.offsetY, tfDpr.drawW, tfDpr.drawH);
+
+      const tfCss = getCoverTransform(staticImage.naturalWidth, staticImage.naturalHeight, frameW, frameH);
+      placeMasks(staticFaces, tfCss, 0);
+      if (staticFaces.length > 0) {
+        faceHint.classList.remove("visible");
+      } else {
+        faceHint.textContent = "Лицо не найдено";
+        faceHint.classList.add("visible");
+      }
+      renderer.render(scene, camera);
+    }
+
+    function handlePhotoUpload(file) {
+      if (!file) return;
+      stopCameraStream();
+      isStaticPhoto = true;
+      video.style.display = "none";
+      photoCanvas.style.display = "block";
+      syncMirrorState();
+      setAppState("camera");
+      scanPill.textContent = "Сканирую лицо";
+      scanPill.hidden = false;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          staticImage = img;
+          staticFaces = [];
+          updateFrameSize();
+          try {
+            await initFaceLandmarker("IMAGE");
+            staticFaces = detectOnPhoto(img);
+          } catch (err) {
+            console.error(err);
+            showToast("Не удалось обработать фото");
+          }
+          scanPill.hidden = true;
+          renderStaticPhoto();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ------------------------------------------------------------------
+    // Capture High-Res 9:16 Snapshot -> Closing Screen ("Закрывашка")
+    // ------------------------------------------------------------------
+    function captureToClosingScreen() {
+      flash.classList.add("on");
+      requestAnimationFrame(() => requestAnimationFrame(() => flash.classList.remove("on")));
+
+      const outW = 1080;
+      const outH = Math.round((outW * frameH) / frameW);
+      const snap = document.createElement("canvas");
+      snap.width = outW;
+      snap.height = outH;
+      const sctx = snap.getContext("2d");
+
+      const mirrored = !isStaticPhoto && facingMode === "user";
+      if (mirrored) {
+        sctx.translate(outW, 0);
+        sctx.scale(-1, 1);
+      }
+
+      if (isStaticPhoto && staticImage) {
+        const tf = getCoverTransform(staticImage.naturalWidth, staticImage.naturalHeight, outW, outH);
+        sctx.drawImage(staticImage, tf.offsetX, tf.offsetY, tf.drawW, tf.drawH);
+      } else if (video.readyState >= 2) {
+        if (!faceLandmarker) grabFrame();
+        const tf = getCoverTransform(liveFrame.width, liveFrame.height, outW, outH);
+        sctx.drawImage(liveFrame, tf.offsetX, tf.offsetY, tf.drawW, tf.drawH);
+      }
+
+      // маску для снимка рисуем заново в полном размере
+      renderer.setPixelRatio(outW / frameW);
+      renderer.setSize(frameW, frameH, false);
+      renderer.render(scene, camera);
+      sctx.drawImage(glCanvas, 0, 0, outW, outH);
+      updateFrameSize();
+
+      const wasLive = !isStaticPhoto;
+      stopCameraStream();
+      GiftEnd.open({
+        game: "maska",
+        work: { canvas: snap, bg: "#3748FF", fit: "inset" },
+        onAgain: () => (wasLive ? openLiveCamera() : setAppState("dropzone")),
+      });
+    }
+
+    async function handleShareResult() {
+      if (!lastCapturedUrl) return;
+      const mask = MASKS[activeIndex];
+      const filename = `maska-${mask ? mask.id : "photo"}-2027.png`;
+      try {
+        if (navigator.canShare && navigator.share) {
+          const blob = await (await fetch(lastCapturedUrl)).blob();
+          const file = new File([blob], filename, { type: "image/png" });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: "МАСКА 2027" });
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+      outImg.src = lastCapturedUrl;
+      dlLink.href = lastCapturedUrl;
+      dlLink.download = filename;
+      shareModal.hidden = false;
+    }
+
+    // ------------------------------------------------------------------
+    // Snapchat-style Mask Carousel inside Camera Card
+    // ------------------------------------------------------------------
+    function buildCarousel() {
+      carousel.innerHTML = "";
+      MASKS.forEach((m, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mask-item" + (idx === activeIndex ? " active" : "");
+        btn.setAttribute("role", "option");
+        btn.setAttribute("aria-label", m.name);
+        if (m.src) {
+          const img = document.createElement("img");
+          img.src = m.thumb || m.src;
+          img.alt = m.name;
+          btn.appendChild(img);
+        } else {
+          btn.innerHTML = `<svg class="none-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><line x1="6.3" y1="6.3" x2="17.7" y2="17.7"></line></svg>`;
+        }
+        btn.addEventListener("click", () => {
+          if (idx === activeIndex) captureToClosingScreen();
+          else selectMask(idx, true);
+        });
+        carousel.appendChild(btn);
+      });
+      updateMaskUI();
+      applyActiveMaskToRigs();
+    }
+
+    function updateMaskUI() {
+      carousel.querySelectorAll(".mask-item").forEach((el, idx) => {
+        el.classList.toggle("active", idx === activeIndex);
+        el.setAttribute("aria-selected", idx === activeIndex ? "true" : "false");
+      });
+      maskLabel.textContent = MASKS[activeIndex] ? MASKS[activeIndex].name : "";
+    }
+
+    function scrollToMask(idx, smooth = true) {
+      const el = carousel.children[idx];
+      if (!el) return;
+      const targetLeft = el.offsetLeft - (carousel.clientWidth - el.clientWidth) / 2;
+      carousel.scrollTo({ left: targetLeft, behavior: smooth ? "smooth" : "auto" });
+    }
+
+    function selectMask(idx, shouldScroll = true) {
+      activeIndex = Math.max(0, Math.min(MASKS.length - 1, idx));
+      updateMaskUI();
+      applyActiveMaskToRigs();
+      if (shouldScroll) scrollToMask(activeIndex, true);
+      if (appState === "camera" && isStaticPhoto) renderStaticPhoto();
+    }
+
+    carousel.addEventListener("scroll", () => {
+      const center = carousel.scrollLeft + carousel.clientWidth / 2;
+      let bestIdx = activeIndex, bestDist = Infinity;
+      for (let i = 0; i < carousel.children.length; i++) {
+        const el = carousel.children[i];
+        const d = Math.abs(el.offsetLeft + el.clientWidth / 2 - center);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      if (bestIdx !== activeIndex) {
+        activeIndex = bestIdx;
+        updateMaskUI();
+        applyActiveMaskToRigs();
+        if (appState === "camera" && isStaticPhoto) renderStaticPhoto();
+      }
+    }, { passive: true });
+
+    // ------------------------------------------------------------------
+    // Unified Button Routing (matching суфле.html)
+    // ------------------------------------------------------------------
+    btnPrimary.addEventListener("click", () => {
+      if (appState === "dropzone") {
+        openLiveCamera();
+      } else if (appState === "camera") {
+        captureToClosingScreen();
+      } else if (appState === "result") {
+        handleShareResult();
+      }
+    });
+
+    btnSecondary.addEventListener("click", () => {
+      if (appState === "dropzone") {
+        photoInput.click();
+      } else if (appState === "camera") {
+        if (isStaticPhoto) openLiveCamera();
+        else photoInput.click();
+      } else if (appState === "result") {
+        if (isStaticPhoto) setAppState("dropzone");
+        else openLiveCamera();
+      }
+    });
+
+    closeBtn.addEventListener("click", () => setAppState("dropzone"));
+    viewDropzone.addEventListener("click", () => photoInput.click());
+    viewDropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); photoInput.click(); }
+    });
+
+    photoInput.addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      photoInput.value = "";
+      if (f) handlePhotoUpload(f);
+    });
+
+    flipBtn.addEventListener("click", () => {
+      facingMode = facingMode === "user" ? "environment" : "user";
+      openLiveCamera();
+    });
+
+    closeShareModal.addEventListener("click", () => { shareModal.hidden = true; });
+    shareModal.addEventListener("click", (e) => { if (e.target === shareModal) shareModal.hidden = true; });
+
+    // Drag & Drop photo onto dropzone
+    window.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      if (appState === "dropzone") viewDropzone.classList.add("is-drag");
+    });
+    window.addEventListener("dragleave", (e) => {
+      if (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight) {
+        viewDropzone.classList.remove("is-drag");
+      }
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      viewDropzone.classList.remove("is-drag");
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handlePhotoUpload(f);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!shareModal.hidden) {
+        if (e.key === "Escape") shareModal.hidden = true;
+        return;
+      }
+      if (appState === "camera") {
+        if (e.key === "ArrowLeft") selectMask(activeIndex - 1, true);
+        else if (e.key === "ArrowRight") selectMask(activeIndex + 1, true);
+        else if (e.key === " " && document.activeElement.tagName !== "BUTTON") {
+          e.preventDefault();
+          captureToClosingScreen();
+        }
+      }
+    });
+
+    window.addEventListener("resize", updateFrameSize);
+
+    // Boot
+    updateFrameSize();
+    buildCarousel();
+    setAppState("dropzone");
+  })();
+  </script>
+</body>
+</html>

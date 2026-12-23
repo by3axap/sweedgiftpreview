@@ -1,0 +1,1195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ЧУДО БИЛЬЯРД</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+
+<link rel="stylesheet" href="../vendor/fonts/pt-serif/fonts.css">
+<link rel="stylesheet" href="../vendor/fonts/roboto-condensed/fonts.css">
+<style>
+  @font-face {
+    font-family: 'SchoolBookLocal';
+    src: local('SchoolBook'), local('SchoolBook Regular'), local('SchoolBookC'), local('Century Schoolbook');
+    font-weight: 400;
+    font-style: normal;
+  }
+
+  :root {
+    --bg: #ffffff;
+    --title-fg: #3a3a3a;
+    --rules-fg: #4a4a4a;
+    --font-title: 'SchoolBookLocal', 'SchoolBook', 'SchoolBookC', 'Century Schoolbook', 'PT Serif', Georgia, serif;
+    --font-ui: "PP Neue Montreal","Helvetica Neue", Helvetica, Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+    --fw: 320px;
+    --fh: 569px;
+    --gh: 633px;
+    --st: env(safe-area-inset-top, 0px);
+    --sb: env(safe-area-inset-bottom, 0px);
+    box-sizing: border-box;
+  }
+
+  *, *::before, *::after {
+    box-sizing: inherit;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--title-fg);
+    font-family: var(--font-ui);
+    overscroll-behavior: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Фиксированная круглая чёрная кнопка сброса в правом верхнем углу */
+  #rs {
+    position: fixed;
+    top: max(14px, var(--st));
+    right: max(14px, env(safe-area-inset-right, 0px));
+    z-index: 40;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 0;
+    background: #000000;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.16s ease, opacity 0.2s ease;
+  }
+  #rs:active { transform: scale(0.94); }
+  #rs svg {
+    width: 16px;
+    height: 16px;
+    stroke: #ffffff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    display: block;
+  }
+
+  /* Тост-уведомление */
+  .toast {
+    position: fixed;
+    top: max(18px, calc(var(--st) + 12px));
+    left: 50%;
+    transform: translateX(-50%) translateY(-14px);
+    background: #141414;
+    color: #ffffff;
+    padding: 8px 15px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 95;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Десктопная 3-колоночная сетка */
+  #layout {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    justify-items: center;
+    width: 100%;
+    height: 100%;
+    padding: max(14px, var(--st)) 32px max(14px, var(--sb));
+    gap: 24px;
+  }
+
+  .title-main {
+    margin: 0;
+    font-family: var(--font-title);
+    font-weight: 400;
+    color: var(--title-fg);
+    font-size: clamp(34px, 4.2vw, 62px);
+    line-height: 0.95;
+    text-align: center;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .title-main .sp-mobile { display: none; }
+
+  .rules-text {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-weight: 400;
+    font-size: clamp(10px, 0.9vw, 12.5px);
+    line-height: 1.38;
+    letter-spacing: 0.02em;
+    max-width: 280px;
+    color: var(--rules-fg);
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  /* Центральная колонка: карточка + кнопки под ней */
+  #center-col {
+    width: var(--fw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Карточка: в игре высота --gh, в финале плавно сжимается до --fh (9:16) */
+  #stage {
+    position: relative;
+    width: var(--fw);
+    height: var(--gh);
+    border-radius: 18px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #FF98D6;
+    container-type: inline-size;
+    transition: height 0.48s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.48s ease;
+  }
+  body.finale-mode #stage {
+    visibility: hidden;
+  }
+
+  /* Игровой canvas: строго --fw x --gh, не сплющивается при сжатии #stage */
+  canvas#c {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--fw);
+    height: var(--gh);
+    display: block;
+    touch-action: none;
+  }
+
+  /* Мобильная и портретная вёрстка */
+  @media (max-width: 819px), (orientation: portrait) {
+    #layout {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(12px, var(--st)) 16px max(14px, var(--sb));
+      gap: 8px;
+    }
+    .title-main {
+      font-size: clamp(20px, 5.8vw, 30px);
+      line-height: 1;
+      padding: 0 44px;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .title-main br { display: none; }
+    .title-main .sp-mobile { display: inline; }
+    .rules-text {
+      font-size: 10.5px;
+      line-height: 1.32;
+      max-width: 320px;
+      flex-shrink: 0;
+    }
+  }
+</style>
+<style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
+.in-site #rs{display:none!important}</style>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261223end8">
+<script src="shared/gift-end.js?v=20261223end8"></script>
+<script src="shared/marquee.js?v=20261223end8"></script>
+<script>
+if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
+ // Esc возвращает на главную, если сама игра не использовала его для своего окна
+ addEventListener('keydown',function(e){if(e.key==='Escape'){parent.postMessage('gift:close','*')}},true);}
+</script>
+<link rel="stylesheet" href="../vendor/fonts/pp-neue-montreal/fonts.css">
+<style>*{font-synthesis:none}.dbtn svg,.mini-btn svg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}@media(hover:hover){.dbtn:hover svg,.mini-btn:hover svg{transform:scale(1.16)}}</style>
+</head>
+<body data-game="mms">
+
+<button id="rs" type="button" aria-label="Сбросить партию">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M6 6l12 12M18 6L6 18"/>
+  </svg>
+</button>
+
+<div class="toast" id="toast"></div>
+
+<div id="layout">
+  <h1 class="title-main">ЧУДО<span class="sp-mobile">&nbsp;</span><br>БИЛЬЯРД</h1>
+
+  <div id="center-col">
+    <div id="stage">
+      <canvas id="c"></canvas>
+
+    </div>
+
+  </div>
+
+  <p class="rules-text">
+    НАВЕДИ КИЙ, ЗАЖМИ И ПОТЯНИ НАЗАД.<br>
+    ОТПУСТИ, ЧТОБЫ СДЕЛАТЬ УДАР.<br>
+    ЗАБИВАЙ ШАРЫ В ЛУЗЫ — ВСЁ ПРОСТО.
+  </p>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 595, R = 27, PR = 30.5, H8 = 1 / 240;
+  let H = 1170;
+
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  const rsBtn = document.getElementById('rs');
+  const toastEl = document.getElementById('toast');
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+  let pockets = [];
+  let balls = [];
+  let state = 'aim';
+  let aim = -Math.PI / 2;
+  let power = 0;
+  let drag = null;
+  let strike = null;
+  let pn = [];
+  let firstPottedColor = null;
+  let fin = null;
+
+  function updatePockets() {
+    pockets = [
+      [PR, PR],
+      [W - PR, PR],
+      [PR, H - PR],
+      [W - PR, H - PR],
+      [PR, H / 2],
+      [W - PR, H / 2]
+    ];
+  }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // Точный расчёт размеров карточки (9:16 в финале + более высокая карточка в игре)
+  // Без растяжения: буфер canvas#c всегда имеет точное соотношение сторон gh / fw!
+  function updateFrameSize() {
+    const vw = window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const isDesktop = vw >= 820 && vw > vh;
+    const actionsH = vw <= 360 ? 44 : 48;
+    const gap = 16;
+    const extraMobile = isDesktop ? 0 : 92; // место под заголовок и правила в портрете
+    const availW = Math.max(200, vw - (isDesktop ? 32 : 20)); // на телефоне поля 10px, как у кнопок
+    const availH = Math.max(280, vh - (14 + 18 + actionsH + gap + extraMobile));
+    const ratio = 16 / 9;
+
+    const fw = Math.round(Math.min(availW, availH / ratio, 420));
+    const fh = Math.round(fw * ratio);
+    const maxGameH = Math.round(vh - (isDesktop ? 28 : 118));
+    const gh = Math.max(fh, Math.min(maxGameH, fh + actionsH + gap));
+
+    document.documentElement.style.setProperty('--fw', fw + 'px');
+    document.documentElement.style.setProperty('--fh', fh + 'px');
+    document.documentElement.style.setProperty('--gh', gh + 'px');
+
+    const newH = Math.max(760, Math.round(W * (gh / Math.max(1, fw))));
+    if (newH !== H) {
+      const prevH = H;
+      H = newH;
+      updatePockets();
+      if (balls.length && prevH > 0) {
+        const sy = H / prevH;
+        for (const b of balls) {
+          b.y = Math.max(R, Math.min(H - R, b.y * sy));
+        }
+      }
+    }
+
+    const targetW = Math.round(W * dpr);
+    const targetH = Math.round(H * dpr);
+    if (cv.width !== targetW || cv.height !== targetH) {
+      cv.width = targetW;
+      cv.height = targetH;
+    }
+  }
+
+  // ===== 7 объёмных радужных палитр для шаров 1–7 и 9–15 =====
+  const PALETTES = [
+    {
+      mainHex: '#FFE600',
+      top: '#fffbe0', mid1: '#ffe600', mid2: '#ff6e3a', bottom: '#e61c7c', rim: '#00e5ff',
+      spotColor: '#ff1e6e'
+    },
+    {
+      mainHex: '#1F4BFF',
+      top: '#e2fff8', mid1: '#00c8ff', mid2: '#1f4bff', bottom: '#7b2cff', rim: '#8dff9e',
+      spotColor: '#ffe600'
+    },
+    {
+      mainHex: '#FF1E2D',
+      top: '#ffe4ea', mid1: '#ff5233', mid2: '#ff1e88', bottom: '#6821c7', rim: '#42ff9e',
+      spotColor: '#00c46a'
+    },
+    {
+      mainHex: '#8F2BFF',
+      top: '#f8e6ff', mid1: '#ff66d9', mid2: '#8f2bff', bottom: '#0077b6', rim: '#f5ff4d',
+      spotColor: '#00d9ff'
+    },
+    {
+      mainHex: '#FF7A00',
+      top: '#fff0e6', mid1: '#ff7a00', mid2: '#ff1493', bottom: '#3a1c9c', rim: '#38f9d7',
+      spotColor: '#1f4bff'
+    },
+    {
+      mainHex: '#FF2FA6',
+      top: '#ffeaf5', mid1: '#ff66c4', mid2: '#e6007e', bottom: '#2b6bff', rim: '#7effd4',
+      spotColor: '#ffe600'
+    },
+    {
+      mainHex: '#00D9FF',
+      top: '#fff0fa', mid1: '#70f5d4', mid2: '#00aaff', bottom: '#58d5ff', rim: '#e0d4ff',
+      spotColor: '#ff2e1f'
+    }
+  ];
+
+  const paletteOf = n => PALETTES[((n - 1) % 8) % 7];
+  const colOf = n => (n === 0 ? '#ffffff' : n === 8 ? '#0a0a0f' : paletteOf(n).mainHex);
+
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return [
+      parseInt(h.slice(0, 2), 16),
+      parseInt(h.slice(2, 4), 16),
+      parseInt(h.slice(4, 6), 16)
+    ];
+  }
+
+  // ===== Предрасчёт объёмных 3D-градиентов и бликов для 60fps =====
+  function paintVolumetricGradient(gctx, cx, cy, rad, type, pal) {
+    gctx.save();
+    gctx.beginPath();
+    gctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    gctx.clip();
+
+    if (type === 'cue') {
+      const rg = gctx.createRadialGradient(
+        cx - rad * 0.28, cy - rad * 0.34, rad * 0.06,
+        cx, cy, rad * 1.05
+      );
+      rg.addColorStop(0.0, '#fff7fb');
+      rg.addColorStop(0.45, '#f6f8ff');
+      rg.addColorStop(0.80, '#d2d8f0');
+      rg.addColorStop(0.95, '#b6bfe0');
+      rg.addColorStop(1.0, '#eef2ff');
+      gctx.fillStyle = rg;
+      gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    } else if (type === 'eight') {
+      const rg = gctx.createRadialGradient(
+        cx - rad * 0.22, cy - rad * 0.28, rad * 0.05,
+        cx, cy, rad * 1.02
+      );
+      rg.addColorStop(0.0, '#2a2b3d');
+      rg.addColorStop(0.32, '#14141e');
+      rg.addColorStop(0.68, '#07070b');
+      rg.addColorStop(0.84, '#1b1736');
+      rg.addColorStop(0.93, '#254a66');
+      rg.addColorStop(1.0, '#6e7f99');
+      gctx.fillStyle = rg;
+      gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+
+      const bot = gctx.createLinearGradient(cx, cy + rad * 0.2, cx, cy + rad);
+      bot.addColorStop(0, 'rgba(42, 92, 120, 0)');
+      bot.addColorStop(0.7, 'rgba(58, 45, 107, 0.38)');
+      bot.addColorStop(1, 'rgba(130, 195, 220, 0.32)');
+      gctx.fillStyle = bot;
+      gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    } else {
+      const lg = gctx.createLinearGradient(cx - rad * 0.18, cy - rad, cx + rad * 0.18, cy + rad);
+      lg.addColorStop(0.0, pal.top);
+      lg.addColorStop(0.28, pal.mid1);
+      lg.addColorStop(0.58, pal.mid2);
+      lg.addColorStop(0.84, pal.bottom);
+      lg.addColorStop(1.0, pal.rim);
+      gctx.fillStyle = lg;
+      gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+
+      const shade = gctx.createRadialGradient(
+        cx - rad * 0.25, cy - rad * 0.32, rad * 0.1,
+        cx, cy, rad * 1.02
+      );
+      shade.addColorStop(0.0, 'rgba(255, 255, 255, 0.38)');
+      shade.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+      shade.addColorStop(0.86, 'rgba(0, 0, 0, 0.16)');
+      shade.addColorStop(0.96, 'rgba(255, 255, 255, 0.14)');
+      shade.addColorStop(1.0, 'rgba(255, 255, 255, 0.32)');
+      gctx.fillStyle = shade;
+      gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    }
+
+    gctx.restore();
+  }
+
+  function paintGlossOverlay(gctx, cx, cy, rad, isDark) {
+    gctx.save();
+    gctx.beginPath();
+    gctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    gctx.clip();
+
+    const sp = gctx.createRadialGradient(
+      cx - rad * 0.22, cy - rad * 0.56, rad * 0.02,
+      cx - rad * 0.12, cy - rad * 0.38, rad * 0.68
+    );
+    sp.addColorStop(0.0, isDark ? 'rgba(235, 240, 255, 0.42)' : 'rgba(255, 255, 255, 0.52)');
+    sp.addColorStop(0.45, isDark ? 'rgba(210, 220, 255, 0.12)' : 'rgba(255, 255, 255, 0.14)');
+    sp.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    gctx.fillStyle = sp;
+    gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+
+    const rim = gctx.createRadialGradient(cx, cy, rad * 0.72, cx, cy, rad);
+    rim.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+    rim.addColorStop(0.82, isDark ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.08)');
+    rim.addColorStop(1.0, isDark ? 'rgba(190, 220, 255, 0.28)' : 'rgba(255, 255, 255, 0.34)');
+    gctx.fillStyle = rim;
+    gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+
+    gctx.restore();
+  }
+
+  const BAKED_SIZE = Math.ceil(2 * R * dpr) + 4;
+  const bakedBase = new Map();
+
+  function getBakedBase(n) {
+    if (bakedBase.has(n)) return bakedBase.get(n);
+    const oc = document.createElement('canvas');
+    oc.width = BAKED_SIZE;
+    oc.height = BAKED_SIZE;
+    const ox = oc.getContext('2d');
+    const c = BAKED_SIZE / 2;
+    const rad = R * dpr;
+    if (n === 0) paintVolumetricGradient(ox, c, c, rad, 'cue', null);
+    else if (n === 8) paintVolumetricGradient(ox, c, c, rad, 'eight', null);
+    else paintVolumetricGradient(ox, c, c, rad, 'solid', paletteOf(n));
+    bakedBase.set(n, oc);
+    return oc;
+  }
+
+  function makeGlossCanvas(isDark) {
+    const oc = document.createElement('canvas');
+    oc.width = BAKED_SIZE;
+    oc.height = BAKED_SIZE;
+    const ox = oc.getContext('2d');
+    paintGlossOverlay(ox, BAKED_SIZE / 2, BAKED_SIZE / 2, R * dpr, isDark);
+    return oc;
+  }
+
+  const glossLight = makeGlossCanvas(false);
+  const glossDark = makeGlossCanvas(true);
+
+  // ===== Кватернионы и физика 240 Гц =====
+  function rq() {
+    const a = [Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1];
+    const l = Math.hypot(a[0], a[1], a[2], a[3]) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l, a[3] / l];
+  }
+
+  function mk(n, x, y) {
+    const pal = (n > 0 && n !== 8) ? paletteOf(n) : null;
+    return {
+      n, x, y,
+      vx: 0, vy: 0,
+      q: rq(),
+      dirty: true,
+      sink: null,
+      color: colOf(n),
+      pal,
+      stripe: n > 8,
+      tc: null, tx: null, id: null,
+      rgb1: null, rgb2: null
+    };
+  }
+
+  function spin(b, dx, dy) {
+    const d = Math.hypot(dx, dy);
+    if (d < 1e-6) return;
+    const th = d / (2 * R);
+    const s = Math.sin(th) / d;
+    const w = Math.cos(th);
+    const x = -dy * s;
+    const y = dx * s;
+    const [a, p, c, e] = b.q;
+    const r0 = w * a - x * p - y * c;
+    const r1 = w * p + x * a + y * e;
+    const r2 = w * c - x * e + y * a;
+    const r3 = w * e + x * c - y * p;
+    const l = Math.hypot(r0, r1, r2, r3) || 1;
+    b.q = [r0 / l, r1 / l, r2 / l, r3 / l];
+    b.dirty = true;
+  }
+
+  function mat(q) {
+    const [w, x, y, z] = q;
+    return [
+      [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+      [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+      [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]
+    ];
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function reset() {
+    state = 'aim';
+    fin = null;
+    document.body.classList.remove('finale-mode');
+
+    updateFrameSize();
+    updatePockets();
+
+    const cx = W / 2;
+    const sp = 2 * R + 0.6;
+    const rowStep = sp * 0.867;
+    const apexY = H * 0.36;
+
+    const so = shuffle([2, 3, 4, 5, 6, 7]);
+    const st = shuffle([9, 10, 11, 12, 13, 14, 15]);
+    const cl = so.pop();
+    const cr = st.pop();
+    const rest = shuffle([...so, ...st]);
+
+    balls = [mk(0, cx, H * 0.72)];
+
+    for (let i = 0; i < 5; i++) {
+      const count = 5 - i;
+      const y = apexY - (4 - i) * rowStep;
+      const startX = cx - ((count - 1) * sp) / 2;
+      for (let j = 0; j < count; j++) {
+        let n;
+        if (i === 4) n = 1;
+        else if (i === 2 && j === 1) n = 8;
+        else if (i === 0 && j === 0) n = cl;
+        else if (i === 0 && j === 4) n = cr;
+        else n = rest.pop();
+        balls.push(mk(n, startX + j * sp, y));
+      }
+    }
+
+    aim = -Math.PI / 2;
+    power = 0;
+    drag = null;
+    strike = null;
+    pn = [];
+    firstPottedColor = null;
+  }
+
+  const cue = () => balls.find(b => b.n === 0);
+
+  function step(h) {
+    if (state === 'finale') return;
+
+    if (strike) {
+      strike.t += h;
+      if (strike.t >= 0.09) {
+        const c = cue();
+        if (c) {
+          c.vx = Math.cos(aim) * strike.v;
+          c.vy = Math.sin(aim) * strike.v;
+        }
+        strike = null;
+        state = 'roll';
+        power = 0;
+      }
+      return;
+    }
+
+    if (state !== 'roll') return;
+
+    for (const b of balls) {
+      if (b.sink) {
+        b.sink.t += h;
+        const k = Math.min(1, h * 18);
+        b.x += (b.sink.px - b.x) * k;
+        b.y += (b.sink.py - b.y) * k;
+        continue;
+      }
+
+      b.x += b.vx * h;
+      b.y += b.vy * h;
+      spin(b, b.vx * h, b.vy * h);
+
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 0) {
+        const decel = (sp < 25 ? 220 : 105) + sp * 0.04;
+        const ns = Math.max(0, sp - decel * h);
+        b.vx *= ns / sp;
+        b.vy *= ns / sp;
+      }
+
+      for (const p of pockets) {
+        if (Math.hypot(b.x - p[0], b.y - p[1]) < PR * 0.58) { // шар падает, когда почти целиком над лузой
+          b.sink = { t: 0, px: p[0], py: p[1] };
+          b.vx = 0;
+          b.vy = 0;
+          if (b.n > 0 && b.n !== 8 && !firstPottedColor) {
+            firstPottedColor = colOf(b.n);
+          }
+          break;
+        }
+      }
+      if (b.sink) continue;
+
+      if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.76; b.vy *= 0.985; }
+      if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * 0.76; b.vy *= 0.985; }
+      if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) * 0.76; b.vx *= 0.985; }
+      if (b.y > H - R) { b.y = H - R; b.vy = -Math.abs(b.vy) * 0.76; b.vx *= 0.985; }
+    }
+
+    for (let i = 0; i < balls.length; i++) {
+      const a = balls[i];
+      if (a.sink) continue;
+      for (let j = i + 1; j < balls.length; j++) {
+        const b = balls[j];
+        if (b.sink) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 2 * R && d > 0) {
+          const nx = dx / d;
+          const ny = dy / d;
+          const ov = (2 * R - d) / 2;
+          a.x -= nx * ov;
+          a.y -= ny * ov;
+          b.x += nx * ov;
+          b.y += ny * ov;
+          const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (vn < 0) {
+            const k = -(1 + 0.96) * vn / 2;
+            a.vx -= k * nx;
+            a.vy -= k * ny;
+            b.vx += k * nx;
+            b.vy += k * ny;
+          }
+        }
+      }
+    }
+
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i];
+      if (b.sink && b.sink.t > 0.25) {
+        if (b.n === 8) {
+          const px = b.sink.px;
+          const py = b.sink.py;
+          balls.splice(i, 1);
+          startFinale(px, py);
+          return;
+        }
+        pn.push(b.n);
+        balls.splice(i, 1);
+      }
+    }
+
+    if (state === 'roll' && !balls.some(b => b.sink || b.vx || b.vy)) {
+      state = 'aim';
+      resolve();
+    }
+  }
+
+  function resolve() {
+    if (pn.includes(0)) {
+      let y = H * 0.72;
+      const c = mk(0, W / 2, y);
+      while (y > 60 && balls.some(b => Math.hypot(b.x - c.x, b.y - y) < 2 * R + 2)) {
+        y -= 6;
+      }
+      c.y = y;
+      balls.unshift(c);
+    }
+    pn = [];
+  }
+
+  // ===== Управление игрой (жёсткая фиксация угла при замахе) =====
+  function ptGame(e) {
+    const r = cv.getBoundingClientRect();
+    return [
+      (e.clientX - r.left) * W / r.width,
+      (e.clientY - r.top) * H / r.height
+    ];
+  }
+
+  cv.addEventListener('pointermove', e => {
+    if (state !== 'aim') return;
+    const [x, y] = ptGame(e);
+    const c = cue();
+    if (!c) return;
+    if (drag) {
+      const dx = Math.cos(aim);
+      const dy = Math.sin(aim);
+      power = Math.max(0, Math.min(1, -((x - drag.x) * dx + (y - drag.y) * dy) / 200));
+    } else if (e.pointerType === 'mouse') {
+      aim = Math.atan2(y - c.y, x - c.x);
+    }
+  });
+
+  cv.addEventListener('pointerdown', e => {
+    if (state !== 'aim') return;
+    const c = cue();
+    if (!c) return;
+    cv.setPointerCapture(e.pointerId);
+    const [x, y] = ptGame(e);
+    aim = Math.atan2(y - c.y, x - c.x);
+    drag = { x, y };
+    power = 0;
+  });
+
+  function releaseShot() {
+    if (!drag) return;
+    drag = null;
+    if (power > 0.04 && state === 'aim') {
+      strike = { t: 0, v: 80 + power * power * 2500, pull: power };
+      state = 'strike';
+    } else {
+      power = 0;
+      return;
+    }
+  }
+
+  // Закрывашка продолжает переход: чёрный кадр становится цветным,
+  // справа выкатывается шар с восьмёркой, вокруг него логотип и пожелание
+  function drawEnd(c, w, h, o, t) {
+    const p = eio(clp(t / 0.24));
+    const [r, g, b] = fin.bgRgb;
+    const pos = GiftEnd.card(c, w, h, 'mms', {
+      top: o.top,
+      bottom: o.bottom,
+      bg: `rgb(${Math.round(r * p)}, ${Math.round(g * p)}, ${Math.round(b * p)})`,
+      ink: b > 200 && r < 160 && g < 120 ? '#fff' : '#000',
+      noHeart: true,
+      size: 330,
+      alpha: clp((t - 0.38) / 0.45)
+    });
+    if (t < 0.3) return;
+    const k = clp((t - 0.3) / 2.64);
+    const Rb = pos.hs / 2;
+    const from = w + Rb * 1.25;
+    const turn = -4 * Math.PI * (1 - Math.pow(1 - k, 2.2));
+    drawFinaleGradient8Ball(c, from + (pos.hx - from) * eio(k), pos.hy, Rb, turn + (o.yaw || 0));
+  }
+
+  function openEnd() {
+    const from = document.getElementById('stage').getBoundingClientRect();
+    document.body.classList.add('finale-mode'); // стол прячется, его место занимает карточка
+    GiftEnd.open({
+      game: 'mms',
+      single: true,
+      from,
+      work: { live: drawEnd, bg: fin.bgHex, seconds: 5.5 },
+      onAgain: reset
+    });
+  }
+
+  cv.addEventListener('pointerup', releaseShot);
+  cv.addEventListener('pointercancel', releaseShot);
+
+  addEventListener('keydown', e => {
+    if (state === 'aim' && !drag) {
+      if (e.key === 'ArrowLeft') aim -= 0.014;
+      if (e.key === 'ArrowRight') aim += 0.014;
+    }
+  });
+
+  rsBtn.addEventListener('click', reset);
+
+  // ===== Полосатые шары (9–15): перламутровые полюса + градиентная полоса =====
+  function tex(b, M) {
+    if (!b.tc) {
+      const S = Math.ceil(2 * R * dpr) + 2;
+      b.tc = document.createElement('canvas');
+      b.tc.width = S;
+      b.tc.height = S;
+      b.tx = b.tc.getContext('2d');
+      b.id = b.tx.createImageData(S, S);
+      b.rgb1 = hexToRgb(b.pal.mid1);
+      b.rgb2 = hexToRgb(b.pal.mid2);
+    }
+    if (!b.dirty) return;
+    b.dirty = false;
+    const S = b.tc.width;
+    const d = b.id.data;
+    const m1 = M[0][1], m2 = M[1][1], m3 = M[2][1];
+    for (let j = 0; j < S; j++) {
+      const v = (j + 0.5) / S * 2 - 1;
+      const gMix = Math.max(0, Math.min(1, (v + 1) * 0.5));
+      const br = b.rgb1[0] + (b.rgb2[0] - b.rgb1[0]) * gMix;
+      const bg = b.rgb1[1] + (b.rgb2[1] - b.rgb1[1]) * gMix;
+      const bb = b.rgb1[2] + (b.rgb2[2] - b.rgb1[2]) * gMix;
+
+      for (let i = 0; i < S; i++) {
+        const u = (i + 0.5) / S * 2 - 1;
+        const r2 = u * u + v * v;
+        const o = (j * S + i) * 4;
+        if (r2 > 1.02) {
+          d[o + 3] = 0;
+          continue;
+        }
+        const z = Math.sqrt(Math.max(0, 1 - r2));
+        const qy = Math.abs(m1 * u + m2 * v + m3 * z);
+        const t = Math.max(0, Math.min(1, (0.52 - qy) / 0.05 + 0.5));
+
+        const poleR = 250 - v * 12;
+        const poleG = 248 - v * 10;
+        const poleB = 255 - v * 4;
+
+        const shade = 0.78 + 0.22 * Math.max(0, -0.25 * u - 0.35 * v + 0.9 * z);
+        d[o] = Math.min(255, (poleR + (br - poleR) * t) * shade);
+        d[o + 1] = Math.min(255, (poleG + (bg - poleG) * t) * shade);
+        d[o + 2] = Math.min(255, (poleB + (bb - poleB) * t) * shade);
+        d[o + 3] = 255;
+      }
+    }
+    b.tx.putImageData(b.id, 0, 0);
+  }
+
+  // Плотное сферическое наложение кружка с номером (с отсечением по горизонту)
+  function spot(M, k, sg, rad, txt, col, RR = R, c = ctx, fontScale = 0.62) {
+    const a = (k + 1) % 3;
+    const b = (k + 2) % 3;
+    const sinA = Math.min(0.99, rad);
+    const cosA = Math.sqrt(1 - sinA * sinA);
+    if (sg * M[2][k] <= -sinA) return;
+
+    c.save();
+    const N = 64;
+    c.fillStyle = col;
+    c.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const ang = (i / N) * Math.PI * 2;
+      const u = sinA * Math.cos(ang);
+      const v = sinA * Math.sin(ang);
+      const w = cosA;
+
+      let px = sg * u * M[0][a] + v * M[0][b] + sg * w * M[0][k];
+      let py = sg * u * M[1][a] + v * M[1][b] + sg * w * M[1][k];
+      const pz = sg * u * M[2][a] + v * M[2][b] + sg * w * M[2][k];
+
+      if (pz < 0) {
+        const len = Math.hypot(px, py);
+        if (len > 1e-6) {
+          px /= len;
+          py /= len;
+        }
+      }
+
+      if (i === 0) c.moveTo(RR * px, RR * py);
+      else c.lineTo(RR * px, RR * py);
+    }
+    c.closePath();
+    c.fill();
+
+    if (txt && sg * M[2][k] > 0.02) {
+      c.save();
+      c.clip();
+      c.transform(
+        RR * sg * M[0][a], RR * sg * M[1][a],
+        RR * M[0][b], RR * M[1][b],
+        RR * sg * M[0][k], RR * sg * M[1][k]
+      );
+      c.fillStyle = '#0a0a0a';
+      c.font = `700 ${fontScale}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(txt), 0, 0.04);
+      c.restore();
+    }
+
+    c.restore();
+  }
+
+  function drawBall(b) {
+    ctx.save();
+    let s = 1, al = 1;
+    if (b.sink) {
+      s = Math.max(0.2, 1 - b.sink.t / 0.3);
+      al = Math.max(0, 1 - b.sink.t / 0.25);
+    }
+    ctx.globalAlpha = al;
+    ctx.translate(b.x, b.y);
+    ctx.scale(s, s);
+    const M = mat(b.q);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.clip();
+
+    if (b.stripe) {
+      tex(b, M);
+      ctx.drawImage(b.tc, -R, -R, 2 * R, 2 * R);
+    } else {
+      const base = getBakedBase(b.n);
+      ctx.drawImage(base, -R, -R, 2 * R, 2 * R);
+    }
+
+    if (b.n === 8) {
+      for (const sg of [1, -1]) spot(M, 2, sg, 0.44, 8, '#ffffff');
+    } else if (b.n > 0) {
+      const spotCol = b.pal ? b.pal.spotColor : '#ffffff';
+      for (const sg of [1, -1]) spot(M, 2, sg, 0.44, b.n, spotCol);
+    } else {
+      for (let k = 0; k < 3; k++) {
+        for (const sg of [1, -1]) spot(M, k, sg, 0.15, null, '#b8bed4');
+      }
+    }
+
+    // Глянцевый блик и Френель поверх номера
+    ctx.drawImage(b.n === 8 ? glossDark : glossLight, -R, -R, 2 * R, 2 * R);
+    ctx.restore();
+  }
+
+  function drawCue(c) {
+    const gap = R + 3 + (strike ? (1 - strike.t / 0.09) * strike.pull * 110 : power * 110);
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(aim + Math.PI);
+
+    if (!strike) {
+      ctx.setLineDash([6, 8]);
+      ctx.strokeStyle = drag ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-R - 4, 0);
+      ctx.lineTo(-300, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.translate(gap, 0);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -2.6);
+    ctx.lineTo(620, -5.4);
+    ctx.lineTo(620, 5.4);
+    ctx.lineTo(0, 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#bfe6ff';
+    ctx.fillRect(0, -2.6, 6, 5.2);
+    ctx.restore();
+  }
+
+  function drawTable() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#FF98D6';
+    ctx.fillRect(0, 0, W, H);
+
+    const g = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, H * 0.68);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0.08)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = '#000000';
+    for (const p of pockets) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], PR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const b of balls) drawBall(b);
+
+    const c = cue();
+    if (c && (state === 'aim' || state === 'strike')) drawCue(c);
+  }
+
+  // ===== Финал: Фаза 1 на canvas#c (1:1 зум в лузу), дальше закрывашка drawEnd =====
+  const clp = k => Math.max(0, Math.min(1, k));
+  const eio = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  const eq = k => (k < 0.5 ? 8 * k * k * k * k : 1 - Math.pow(-2 * k + 2, 4) / 2);
+
+  function startFinale(px, py) {
+    state = 'finale';
+    drag = null;
+    power = 0;
+
+    // Снимок текущего игрового поля для бесшовного зума в лузу
+    const snap = document.createElement('canvas');
+    snap.width = cv.width;
+    snap.height = cv.height;
+    snap.getContext('2d').drawImage(cv, 0, 0);
+
+    const bgHex = firstPottedColor || '#B9FF00';
+
+    fin = {
+      t: 0,
+      px,
+      py,
+      snapW: W,
+      snapH: H,
+      snap,
+      bgHex,
+      bgRgb: hexToRgb(bgHex),
+      modeSwitched: false
+    };
+  }
+
+  // Объёмный градиентный 3D 8-шар (без текста предсказания, только чёткая 8)
+  function drawFinaleGradient8Ball(c, bx, by, Rb, yaw) {
+    const co = Math.cos(yaw);
+    const si = Math.sin(yaw);
+    const M = [
+      [co, 0, si],
+      [0, 1, 0],
+      [-si, 0, co]
+    ];
+
+    c.save();
+    c.translate(bx, by);
+    c.beginPath();
+    c.arc(0, 0, Rb, 0, Math.PI * 2);
+    c.clip();
+
+    const baseG = c.createRadialGradient(0, -Rb * 0.14, Rb * 0.1, 0, Rb * 0.08, Rb * 1.06);
+    baseG.addColorStop(0.0, '#FF47E6');
+    baseG.addColorStop(0.45, '#E842FF');
+    baseG.addColorStop(0.70, '#D27BE0');
+    baseG.addColorStop(0.88, '#A9E268');
+    baseG.addColorStop(1.0, '#B4EE2E');
+    c.fillStyle = baseG;
+    c.fillRect(-Rb, -Rb, 2 * Rb, 2 * Rb);
+
+    const topGlow = c.createRadialGradient(-Rb * 0.22, -Rb * 0.52, Rb * 0.04, 0, -Rb * 0.2, Rb * 0.86);
+    topGlow.addColorStop(0.0, 'rgba(255, 210, 240, 0.72)');
+    topGlow.addColorStop(0.55, 'rgba(255, 62, 219, 0.24)');
+    topGlow.addColorStop(1.0, 'rgba(255, 62, 219, 0)');
+    c.fillStyle = topGlow;
+    c.fillRect(-Rb, -Rb, 2 * Rb, 2 * Rb);
+
+    const botRim = c.createLinearGradient(0, Rb * 0.15, 0, Rb);
+    botRim.addColorStop(0.0, 'rgba(180, 238, 46, 0)');
+    botRim.addColorStop(0.65, 'rgba(130, 235, 160, 0.36)');
+    botRim.addColorStop(1.0, 'rgba(180, 238, 46, 0.72)');
+    c.fillStyle = botRim;
+    c.fillRect(-Rb, -Rb, 2 * Rb, 2 * Rb);
+
+    for (const sg of [1, -1]) {
+      spot(M, 2, sg, 0.54, '8', '#FFFFFF', Rb, c, 0.74);
+    }
+
+    const spec = c.createRadialGradient(-Rb * 0.30, -Rb * 0.38, Rb * 0.02, -Rb * 0.30, -Rb * 0.38, Rb * 0.42);
+    spec.addColorStop(0.0, 'rgba(255, 255, 255, 0.44)');
+    spec.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
+    spec.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    c.fillStyle = spec;
+    c.fillRect(-Rb, -Rb, 2 * Rb, 2 * Rb);
+
+    c.restore();
+  }
+
+  function drawFinale(dt) {
+    fin.t += dt;
+    const t = fin.t;
+
+    // Фаза 1 (0.0s -> 0.72s): зум в лузу прямо на игровом canvas#c (1:1 без скачков)
+    if (t < 0.72) {
+      const dm = Math.max(
+        Math.hypot(fin.px, fin.py),
+        Math.hypot(fin.snapW - fin.px, fin.py),
+        Math.hypot(fin.px, fin.snapH - fin.py),
+        Math.hypot(fin.snapW - fin.px, fin.snapH - fin.py)
+      );
+      const k = t / 0.72;
+      const z = Math.exp(Math.log((dm / PR) * 1.12) * eq(k));
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(fin.px, fin.py);
+      ctx.scale(z, z);
+      ctx.translate(-fin.px, -fin.py);
+      ctx.drawImage(fin.snap, 0, 0, fin.snapW, fin.snapH);
+      ctx.restore();
+
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(fin.px, fin.py, PR * z * 0.98, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = clp((k - 0.72) / 0.28);
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    // На чёрном кадре (t >= 0.72s) открываем закрывашку
+    if (!fin.modeSwitched) {
+      fin.modeSwitched = true;
+      openEnd();
+    }
+  }
+
+  addEventListener('resize', updateFrameSize);
+  addEventListener('orientationchange', () => setTimeout(updateFrameSize, 100));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateFrameSize);
+  }
+
+  // ===== Главный цикл 60fps с подшагами физики 240 Гц =====
+  let last = performance.now();
+  let acc = 0;
+
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000);
+    acc += dt;
+    last = t;
+    while (acc >= H8) {
+      step(H8);
+      acc -= H8;
+    }
+    if (state === 'finale' && fin) {
+      drawFinale(dt);
+    } else {
+      drawTable();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  reset();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

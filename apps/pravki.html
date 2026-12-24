@@ -81,9 +81,9 @@ button,button:focus,button:focus-visible,button:active{outline:none;-webkit-tap-
 .in-site .pick-close{display:none!important}
 .in-site .ov-close{left:max(16px,env(safe-area-inset-left,0px));right:auto;top:calc(16px + env(safe-area-inset-top,0px));width:44px;height:44px;font-size:0}
 .in-site .ov-close::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end31">
-<script src="shared/gift-end.js?v=20261224end31"></script>
-<script src="shared/marquee.js?v=20261224end31"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end32">
+<script src="shared/gift-end.js?v=20261224end32"></script>
+<script src="shared/marquee.js?v=20261224end32"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -970,27 +970,58 @@ if(window.visualViewport)window.visualViewport.addEventListener('resize',updateS
 updateStoryFrameSize();
 
 /* ---------- закрывашка: общий модуль shared/gift-end.js ---------- */
-function drawResult(w,h,o){
-  const c=document.createElement('canvas');c.width=w;c.height=h;
-  const g=c.getContext('2d'),u=w/526,top=(o.top||0)/u,H=(h-(o.top||0)-(o.bottom||0))/u;
-  g.fillStyle='#fff';g.fillRect(0,0,w,h);
-  const k=Math.min(1,(H-20)/700),gap=Math.max(0,H-700*k)/k,y=top+gap*k*.3; // свободная высота делится между краями и блоками
-  g.scale(u,u);g.translate(263*(1-k),y);g.scale(k,k);
-  const im=$(chosenChar==='woman'?'pick-woman':'pick-man').querySelector('.pin-front');
-  g.imageSmoothingQuality='high';
-  if(im.naturalWidth){g.save();g.beginPath();g.arc(263,240,239,0,7);g.clip();g.drawImage(im,24,1,478,478);g.restore()}
-  g.translate(0,40+gap*.36);
+// Монета крутится так же, как на выборе персонажа при наведении: оборот .92 с, затем пауза
+const SPIN={turn:.92,every:1.8,from:.35};
+const bez=(x1,y1,x2,y2)=>x=>{let a=0,b=1,t=x;for(let i=0;i<24;i++){t=(a+b)/2;const q=1-t;if(3*q*q*t*x1+3*q*t*t*x2+t*t*t<x)a=t;else b=t}const q=1-t;return 3*q*q*t*y1+3*q*t*t*y2+t*t*t};
+const spinEase=bez(.32,.08,.24,1);
+function spinAt(t){
+  const k=(t%SPIN.every-SPIN.from)/SPIN.turn;if(k<=0||k>=1)return[0,1];
+  if(k<.48){const e=spinEase(k/.48);return[Math.PI*e,1+.03*e]}
+  const e=spinEase((k-.48)/.52);return[Math.PI*(1+e),1.03-.03*e];
+}
+const faces={};
+function faceOf(back,d){ // сторона монеты, заранее уменьшенная до нужного размера
+  const key=chosenChar+back+d;if(faces[key])return faces[key];
+  const im=$(chosenChar==='woman'?'pick-woman':'pick-man').querySelector(back?'.pin-back':'.pin-front');if(!im.naturalWidth)return null;
+  const c=document.createElement('canvas');c.width=c.height=d;const g=c.getContext('2d');g.imageSmoothingQuality='high';
+  g.beginPath();g.arc(d/2,d/2,d/2-.5,0,7);g.clip();g.drawImage(im,0,0,d,d);
+  const ks=Object.keys(faces);if(ks.length>5)delete faces[ks[0]];return faces[key]=c;
+}
+// cx, cy, r в точках холста; угол a вокруг вертикальной оси, с перспективой и толщиной
+function drawCoin(g,cx,cy,r,a){
+  const cs=Math.cos(a),sn=Math.sin(a),back=cs<0,f=faceOf(back,Math.max(2,Math.round(r*2)));if(!f)return;
+  if(Math.abs(sn)<1e-3&&!back){g.drawImage(f,cx-r,cy-r,r*2,r*2);return}
+  const P=r*6.3,half=r*.037,near=back?-1:1;
+  for(let z=-half;z<=half+.01;z+=Math.max(.7,half/8)){ // ребро
+    const x=cx+z*near*sn,m=Math.abs(z)/half;g.fillStyle=m>.8?'#8a8d93':m>.3?'#d7d9dd':'#f1f2f4';
+    g.beginPath();g.ellipse(x,cy,Math.max(.8,r*Math.abs(cs)),r*.998,0,0,7);g.fill()}
+  const n=Math.max(60,Math.round(r*Math.abs(cs))),d=f.width,dir=back?-1:1; // лицо узкими полосами: ближний край чуть выше дальнего
+  const at=u=>{const X=u*r*dir,x=X*cs+near*half*sn,z=X*sn*-1+near*half*cs,k=P/(P-z);return[cx+x*k,k]};
+  let p=at(-1);
+  for(let i=0;i<n;i++){const q=at((i+1)/n*2-1),k=(p[1]+q[1])/2,x0=Math.min(p[0],q[0]),x1=Math.max(p[0],q[0]);
+    g.drawImage(f,i*d/n,0,d/n,d,x0,cy-r*k,x1-x0+.7,r*2*k);p=q}
+}
+function drawResult(g,w,h,o,t){
+  const u=w/526,bot=(o.bottom||0)>h*.05?o.bottom/u:0,H=h/u-bot; // на телефоне снизу кнопки
+  g.save();g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';g.fillRect(0,0,w,h);
+  // значок 478, текст 172; отступы сверху, между ними и снизу одинаковые
+  const TX=172,k=Math.min(1,(H-30*3)/(478+TX)),gap=(H-(478+TX)*k)/3;
+  const [a,sc]=spinAt(t==null?0:t);
+  g.imageSmoothingQuality='high';drawCoin(g,263*u,(gap+239*k)*u,239*k*u*sc,a);
+  g.scale(u,u);g.translate(263*(1-k),gap*2+478*k);g.scale(k,k);g.translate(0,-494);
   const F='"Helvetica Neue",Helvetica,Arial,sans-serif',ls=v=>{if('letterSpacing' in g)g.letterSpacing=v+'px'};
-  g.textBaseline='alphabetic';g.fillStyle='#FF37DE';ls(-7);
+  g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='#FF37DE';ls(-7);
   let fs=136;g.font=`700 ${fs}px ${F}`;while(g.measureText(S.score).width>215){fs-=4;g.font=`700 ${fs}px ${F}`}
   g.fillText(S.score,22,590);
   g.fillStyle='rgba(0,0,0,.5)';ls(-.6);g.font=`400 26px ${F}`;g.fillText('Рекорд:',267,503);
   g.fillStyle='#000';g.textAlign='right';ls(-3);g.font=`700 68px ${F}`;g.fillText(S.best,499,532);g.fillText('Отбито',499,590);
-  g.textAlign='left';ls(-.4);g.font=`700 26px ${F}`;g.fillText('Нервы кончились, а правки —',22,637);g.fillText('нет. Босс доволен.',22,661);
-  return c;
+  const line='Нервы кончились, а правки — нет.';let ps=30;g.textAlign='left';ls(-.6);
+  do{g.font=`700 ${ps}px ${F}`}while(g.measureText(line).width>482&&(ps-=.5)>12);
+  g.fillText(line,22,636);g.fillText('Босс доволен.',22,636+ps*.95+1);
+  g.restore();
 }
 function openEnd(){
-  GiftEnd.open({game:'sibir',work:{render:drawResult,bg:'#ffffff'},
+  GiftEnd.open({game:'sibir',work:{live:drawResult,seconds:SPIN.every*3,bg:'#ffffff'},
     onAgain(){ac();start();},
     onClose(){$('ov').classList.add('hide');S.mode='menu';$('pick').classList.remove('hide');}});
 }

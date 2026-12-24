@@ -404,9 +404,9 @@
 #toast{background:#000;font:500 13px/1.25 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif}
 @media (max-width:520px){.act-btn{padding:0 10px;font-size:14px}}
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end31">
-<script src="shared/gift-end.js?v=20261224end31"></script>
-<script src="shared/marquee.js?v=20261224end31"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end32">
+<script src="shared/gift-end.js?v=20261224end32"></script>
+<script src="shared/marquee.js?v=20261224end32"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -956,11 +956,12 @@ const WILD_PALETTES = [
   {a:'#8c1aff',b:'#ff6600',mode:'pair'},
   {a:'#00a8ff',b:'#ff1e9c',mode:'pair'}
 ];
-// stars или wire достаются одному слову строки, остальные буквы рисуются как обычно
+// Один приём на строку: звёзды, контур или паттерн у всех букв сразу
 function drawWildLetterRow(c, letters, rowY, rowH, marginX, stars, wire, tool) {
   if (!letters || !letters.length) return;
   const availW = W - marginX * 2, totalWeight = letters.reduce((s, l) => s + l.wRatio, 0) || 1;
-  const trick = wire || stars, words = letters.map(l => l.ch).join('').split(' '), hot = trick ? tool.oneOf(words, trick) : -1;
+  // паттерн или у всей строки, или ни у кого
+  const pats = letters.filter(l => l.pat), rowPat = !stars && !wire && pats.length > letters.length * 0.28 ? pats[0] : null;
   if (wire) stars = null;
   const place = (g, l, x, fontCss) => { // ставит букву на место, возвращает растяжение
     const slotW = availW * (l.wRatio / totalWeight); g.font = fontCss; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
@@ -972,16 +973,16 @@ function drawWildLetterRow(c, letters, rowY, rowH, marginX, stars, wire, tool) {
     return [sx, sy];
   };
   const bold = `900 100px "HelveticaNeue-CondensedBlack","Helvetica Neue Condensed Black","Oswald","Arial Narrow",Impact,sans-serif`;
-  const mine = []; let curX = marginX, no = 0;
+  const mine = []; let curX = marginX;
   for (const l of letters) {
     const x = curX; curX += availW * (l.wRatio / totalWeight);
-    if (l.ch === ' ') { no++; continue; }
-    if (wire && no === hot) { mine.push([l, x]); continue; }
-    const star = stars && no === hot, fontCss = star && stemOf(l.fontCss) < 15 ? bold : l.fontCss;
+    if (l.ch === ' ') continue;
+    if (wire) { mine.push([l, x]); continue; }
+    const star = !!stars, fontCss = star && stemOf(l.fontCss) < 15 ? bold : l.fontCss;
     c.save();
     const [sx, sy] = place(c, l, x, fontCss), avgS = Math.max(0.28, (sx + sy) / 2);
-    if (l.pat && !star) {
-      const pf = makeGeoPattern(c, l.p1, l.p2, l.pat, l.psz || 14);
+    if (rowPat) {
+      const pf = makeGeoPattern(c, rowPat.p1, rowPat.p2, rowPat.pat, rowPat.psz || 14);
       c.fillStyle = pf;
       c.strokeStyle = pf;
       c.lineWidth = 8.5 / avgS;
@@ -1345,6 +1346,9 @@ function buildSceneForWord(rawInput, seed) {
   if (ill) ill.lw = pick(rt, [0.25, 0.25, 0.31, 0.37, 0.44, 0.5]);
   const stars = trick.includes('star') ? makeStars(rt) : null;
   const wire = trick.includes('wire') ? makeWire(rt) : null;
+  // приёмы чаще достаются строке из одного слова
+  const rows1 = copy.top.split('\n').map(q => q.trim().includes(' '));
+  for (const t of [stars, wire]) if (t && t.slot < 2 && rows1[t.slot] && t.word < 0.5) t.slot = rows1[1 - t.slot] ? 2 : 1 - t.slot;
   if (stars && wire) { stars.slot = wire.slot; stars.word = wire.word; } // контурное слово с контурными звёздами
   const pill = trick.includes('pill') ? makePill(rt, ap) : null;
 
@@ -1626,12 +1630,6 @@ function paintPoster(c, sc) {
   let lastWord = 1; // в «рамке» слов бывает и одно
   const inSlot = (t, n) => t && (t.slot < 2 ? Math.min(t.slot, lastWord) : 2) === n ? t : null;
   const starsFor = n => inSlot(sc.stars, n), wireFor = n => inSlot(sc.wire, n), pillFor = n => inSlot(sc.pill, n);
-  // В строке бывает несколько слов, а приём достаётся одному: короткие «И», «В» не берём
-  const oneOf = (words, t) => {
-    const long = words.map((q, i) => i).filter(i => words[i].replace(/[^\p{L}\d]/gu, '').length > 2);
-    if (long.length) return long[Math.min(long.length - 1, (t.word * long.length) | 0)];
-    return words.reduce((b, q, i) => q.length > words[b].length ? i : b, 0);
-  };
   const wireTone = (tone, near, first) => {
     const ok = [...new Set([first, first, sc.ap.p1, sc.ap.p2, sc.ap.ac, ...STAR_PAL])].filter(q => /^#[0-9a-f]{6}$/i.test(q || '') && near.every(b => apart(q, b) > 190 && Math.abs(lum(q) - lum(b)) > 48));
     return ok.length ? ok[(tone * ok.length) | 0] : near.every(b => lum(b) > 90) ? BK : WH;
@@ -1669,8 +1667,8 @@ function paintPoster(c, sc) {
       if (/\d/.test(txt) || e.actualBoundingBoxDescent > e.actualBoundingBoxAscent * 0.4) fontCss = fCondBlk;
     }
     txt = applyFontCase(txt, fontCss);
-    const words = txt.split(' '), hot = stars || wire ? oneOf(words, wire || stars) : -1;
-    const bare = wire && words.length === 1; // одно контурное слово: капсула тоже одной линией
+    const words = stars || wire ? [txt] : txt.split(' '), hot = stars || wire ? 0 : -1; // приём достаётся всей строке
+    const bare = !!wire; // контурные буквы: капсула тоже одной линией
     if (bare) { const ink = wireTone(wire.tone, groundsAt(x, y, w, h), pl.fill); pl = { ...pl, ink, line: ink }; }
     c.save();
     c.beginPath();
@@ -1733,6 +1731,10 @@ function paintPoster(c, sc) {
         else { opts.patC1 = col; opts.patC2 = [sc.ap.p1, sc.ap.p2, WH, BK].find(q => apart(q, col) > 200 && apart(q, opts.fill || BK) > 150) || WH; opts.patKind = stars.pat; opts.patSz = 24; opts.outerW = 54; }
       }
     }
+    if (!wire && !(opts && (opts.outerW || opts.innerStroke)) && L !== 'fullbleed_photo') { // цвет слова не должен сливаться с фоном
+      const near = groundsAt(x, y, w, h), was = (opts && opts.fill) || BK;
+      if (near.some(q => apart(q, was) < 110)) opts = { ...opts, fill: wireTone(0.3, near, was) };
+    }
     const {
       fill = BK, innerStroke = null, innerStrokeW = 8,
       patC1 = '#ccff00', patC2 = BK, patKind = 'check', patSz = 24, outerW = 0,
@@ -1751,7 +1753,7 @@ function paintPoster(c, sc) {
     const leftPad = m.actualBoundingBoxLeft || 0;
     const rightExt = m.actualBoundingBoxRight || m.width;
     const glyphW = Math.max(10, rightExt + leftPad);
-    const words = txt.split(' '), hot = stars || wire ? oneOf(words, wire || stars) : -1;
+    const words = stars || wire ? [txt] : txt.split(' '), hot = stars || wire ? 0 : -1; // приём достаётся всей строке
     const k0 = c.getTransform().a, set = wire ? wireSet(wire, groundsAt(x, y, w, h), k0, stemOf(fontCss) * w / glyphW, { ...opts, fill, outerW, innerStroke, patKind, starry, high: h * 0.9 }) : null;
     const padStroke = Math.max(outerW > 0 ? outerW * 0.42 : 0, innerStroke ? innerStrokeW * 0.5 : 0, set ? (set.lw + set.band) / k0 : 0);
     const sx = Math.max(0.2, (w - padStroke * 2) / glyphW);
@@ -1808,7 +1810,7 @@ function paintPoster(c, sc) {
       if (pillFor(n) && rows[n].length) {
         const pad = [0.025, 0.02, 0.045][n]; // капсула не заходит на соседние строки
         drawPillWord(rows[n].map(l => l.ch).join('').toUpperCase(), mx, H * (top - (n ? 0 : 0.015) + (n ? pad : 0)), W - mx * 2, H * (high - pad * (n ? 1.4 : 1)), lf['f' + (n + 1)], wireFor(n) ? null : starsFor(n), wireFor(n));
-      } else drawWildLetterRow(c, rows[n], H * top, H * high, mx, starsFor(n), wireFor(n), { starry: wireFor(n) && starsFor(n), oneOf, paintWire, wireSet, groundsAt });
+      } else drawWildLetterRow(c, rows[n], H * top, H * high, mx, starsFor(n), wireFor(n), { starry: wireFor(n) && starsFor(n), paintWire, wireSet, groundsAt });
     });
   };
 

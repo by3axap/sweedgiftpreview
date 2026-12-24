@@ -598,9 +598,9 @@ input[type="range"] {
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end26">
-<script src="shared/gift-end.js?v=20261224end26"></script>
-<script src="shared/marquee.js?v=20261224end26"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end30">
+<script src="shared/gift-end.js?v=20261224end30"></script>
+<script src="shared/marquee.js?v=20261224end30"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -1144,6 +1144,33 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       }
       drawPoster(o, w, h, { k: k / word, dx, dy, top, bottom });
       const ox = w / 2 - W / 2 * k + dx, oy = h * 0.48 - H * 0.48 * k + dy;
+      paintStrokes(o, w, h, k, ox, oy, box);
+      return c;
+    }
+
+    // Рисунок в 16:9 ровно таким, каким он был на экране: слово, подписи и мазки на своих местах
+    function makeWide() {
+      const w = 3840, h = 2160, c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const o = c.getContext('2d'), box = strokesBox();
+      const kw = w / W, kh = h / H, wide = kw < kh;
+      // окно редко бывает точно 16:9: добавляем поля цвета фона, а если мазок уходит за край экрана, чуть обрезаем
+      const cut = box && (wide ? box.y0 < 4 || box.y1 > H - 5 : box.x0 < 4 || box.x1 > W - 5);
+      const k = cut && Math.max(kw, kh) / Math.min(kw, kh) < (wide ? 1.14 : 1.03) ? Math.max(kw, kh) : Math.min(kw, kh);
+      const ox = (w - W * k) / 2, oy = (h - H * k) / 2;
+      o.fillStyle = state.bgc;
+      o.fillRect(0, 0, w, h);
+      o.save();
+      o.translate(ox, oy);
+      o.scale(W * k / bgCanvas.width, H * k / bgCanvas.height);
+      drawPoster(o, bgCanvas.width, bgCanvas.height);
+      o.restore();
+      paintStrokes(o, w, h, k, ox, oy, box);
+      return c;
+    }
+
+    function paintStrokes(o, w, h, k, ox, oy, box) {
       if (state.preset === 'tinsel') {
         const t = layerOf(w, h);
         drawTinsel(t, ops, k, ox, oy);
@@ -1164,7 +1191,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         o.drawImage(big || SH, ox, oy, W * k, H * k);
         if (big) big.width = big.height = 1;
       }
-      return c;
     }
 
     // Поле высот плавное: увеличиваем его и заново считаем свет, поэтому блики и края остаются резкими
@@ -1210,7 +1236,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       setPop(null);
       GiftEnd.open({
         game: 'pchelka',
-        work: { render: makeWork, bg: state.bgc },
+        work: { render: makeWork, sheet: { name: '16x9', render: makeWide }, bg: state.bgc },
         onAgain() { // «Еще раз» очищает холст, рисунок можно вернуть кнопкой «Отменить»
           snap();
           wipe();
@@ -1921,6 +1947,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   window.addEventListener('resize', resizeBuffer);
 })();
 </script>
-<script src="shared/panel.js?v=20261224end26"></script>
+<script src="shared/panel.js?v=20261224end30"></script>
 </body>
 </html>

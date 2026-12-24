@@ -219,9 +219,9 @@ canvas#poster{
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end26">
-<script src="shared/gift-end.js?v=20261224end26"></script>
-<script src="shared/marquee.js?v=20261224end26"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end30">
+<script src="shared/gift-end.js?v=20261224end30"></script>
+<script src="shared/marquee.js?v=20261224end30"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -469,7 +469,7 @@ function drawPoster(w,h,o){
   g.fillStyle='#000000';g.textAlign='center';g.textBaseline='middle';
   const lines=['С НОВЫМ','ГОДОМ','2027'];
   g.save();
-  if('letterSpacing' in g)g.letterSpacing=-2.4*u+'px';
+  if('letterSpacing' in g)g.letterSpacing=-2.4*(o&&o.ls||u)+'px';
   g.font='700 60px "Helvetica Neue",Helvetica,Arial,sans-serif';
   lines.forEach((txt,idx)=>g.fillText(txt,W/2,ty+idx*54));
   g.restore();
@@ -482,7 +482,7 @@ function over(){
   updateStoryFrameSize();
   planPoster();
   document.getElementById('ov').style.display='none';
-  GiftEnd.open({game:'bounty',work:{render:drawPoster,bg:'#ffffff'},onAgain(){start();focusGame()}});
+  GiftEnd.open({game:'bounty',work:{render:drawPoster,sheet:{name:'a4',render:()=>drawPoster(2480,3508,{ls:1440/540})},bg:'#ffffff'},onAgain(){start();focusGame()}});
 }
 function show(t,m,b){
   document.getElementById('t').textContent=t;

@@ -3,6 +3,7 @@
    GiftEnd.open({game, work:{canvas, bg, fit, video, mime}, onAgain}) / GiftEnd.close()
    single:true — одна карточка (Суфле, бильярд): только work, без полосок
    from:DOMRect — карточка плавно вырастает из этого места, фон не размывается
+   work.sheet:{name,render()} — ещё один файл для компьютера: работа в своём формате (А4 или 16:9)
    work.live(ctx,w,h,{top,bottom,yaw},t) — игра рисует карточку сама на каждом кадре, t в секундах
    Тексты, цвета и названия игр лежат в GAMES ниже. */
 (function(){
@@ -255,6 +256,10 @@ function workPic(c){
   if(!ok){if(b)shrink(b);return next(i+1)}
   return toBlob(b).then(function(r){shrink(b);return r&&r.size>200?r:next(i+1)});
  })(0)}
+function sheetPic(c){ // телефон отправляет одну карточку, поэтому там этот файл не нужен
+ var s=c.work.sheet,b;if(!s||isTouch())return Promise.resolve(null);
+ try{b=s.render()}catch(e){console.warn('GiftEnd:',e);return Promise.resolve(null)}
+ return toBlob(b).then(function(r){shrink(b);return r&&r.size>200?file(r,s.name):null},function(){return null})}
 function prepare(id){
  var c=cur,p=c.files={};
  p.done=ready.then(function(){return new Promise(function(r){setTimeout(r,500)})}).then(function(){ // сначала карточка плавно появляется
@@ -265,6 +270,8 @@ function prepare(id){
    if(!r[1])throw new Error('карточка не получилась');
    p.work=file(r[1],c.single?'otkrytka':'moya-rabota');
    if(!c.single)p.card=file(r[0],'otkrytka');
+   return sheetPic(c)}).then(function(sh){
+   if(id!==job)return;p.sheet=sh;
    if(c.work.video&&c.work.video.size)p.video=new File([c.work.video],name('video')+'.'+ext(c.work.video.type),{type:c.work.video.type.split(';')[0]});
    // всё, что на экране двигается, уходит видеофайлом: открытка с сердцем и живая карточка бильярда.
    // Файлы готовятся сразу, до нажатия: меню телефона открывается только прямо по тапу
@@ -318,8 +325,8 @@ function save(f){
  if(DL)return Promise.resolve(DL.save({filename:f.name,data:f})).then(function(){return true},function(){return false});
  var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},20000);
  return new Promise(function(r){setTimeout(function(){r(true)},450)})}
-// открытка и работа; что двигается, то видео
-function outputs(p){return p.card?[p.card,p.video||p.work]:[p.video||p.work]}
+// открытка, работа (что двигается, то видео) и работа в своём формате
+function outputs(p){return [p.card,p.video||p.work,p.sheet].filter(Boolean)}
 function saveBoth(p){return outputs(p).reduce(function(q,f){return q.then(function(a){return save(f).then(function(b){return a||b})})},Promise.resolve(false))}
 var busy=false;
 function onShare(){

@@ -421,9 +421,9 @@ input[type=range]{width:100%;margin:0;accent-color:#111111;height:22px;cursor:po
 
 </style><style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end26">
-<script src="shared/gift-end.js?v=20261224end26"></script>
-<script src="shared/marquee.js?v=20261224end26"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end30">
+<script src="shared/gift-end.js?v=20261224end30"></script>
+<script src="shared/marquee.js?v=20261224end30"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -745,11 +745,11 @@ document.getElementById('save').addEventListener('click',()=>{
   document.getElementById('popover').classList.remove('open');
   GiftEnd.open({
     game:'santa',
-    work:{render:santaCanvas,bg:document.getElementById('cBg').value},
+    work:{render:santaCanvas,sheet:{name:'a4',render:()=>santaCanvas(2480,3508)},bg:document.getElementById('cBg').value},
     onAgain:()=>document.getElementById('reset').click()   // рисунок можно вернуть кнопкой «Отменить»
   });
 });
 </script>
 
-<script src="shared/panel.js?v=20261224end26"></script>
+<script src="shared/panel.js?v=20261224end30"></script>
 </body></html>

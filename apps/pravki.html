@@ -81,9 +81,9 @@ button,button:focus,button:focus-visible,button:active{outline:none;-webkit-tap-
 .in-site .pick-close{display:none!important}
 .in-site .ov-close{left:max(16px,env(safe-area-inset-left,0px));right:auto;top:calc(16px + env(safe-area-inset-top,0px));width:44px;height:44px;font-size:0}
 .in-site .ov-close::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end24">
-<script src="shared/gift-end.js?v=20261224end24"></script>
-<script src="shared/marquee.js?v=20261224end24"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end25">
+<script src="shared/gift-end.js?v=20261224end25"></script>
+<script src="shared/marquee.js?v=20261224end25"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -1037,7 +1037,6 @@ function resize(){const w=innerWidth,h=innerHeight,ar=w/h;renderer.setSize(w,h,f
   let vw,vh,cx=960,cy;
   if(ar>=REFW/REFH){vw=REFW*ZOOM;vh=vw/ar;}
   else{vh=REFH*ZOOM;vw=vh*ar;const minVW=ar<0.85?1270:1750;if(vw<minVW){vw=minVW;vh=vw/ar;}}
-  if(ar<0.85)cx=925; // телефон: игрок помещается целиком
   cy=BOT_Y-vh/2;
   camera.setViewOffset(REFW,REFH,cx-vw/2,cy-vh/2,vw,vh);camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
@@ -1053,7 +1052,7 @@ renderer.setAnimationLoop(now=>{
     if(flight.side===undefined){const tF=flight.p1.x-player.off(72).x,tB=flight.p1.x-player.off(80).x;const fore=Math.abs(tF-pg.x)<=Math.abs(tB-pg.x)+0.7;flight.side=fore?1:-1;flight.goal=clamp(fore?tF:tB,-1.4,0.9);}
     targetX=flight.goal;
   } else if(!player.seq){
-    targetX=PX0+(S.mode==='play'?Math.sin(S.t*1.4)*0.12:0);
+    targetX=PX0+(innerWidth/innerHeight<0.85?0.12:0)+(S.mode==='play'?Math.sin(S.t*1.4)*0.12:0);
   }
   const prevPX=pg.x;
   const moveLerp=Math.min(1,dt*(7.5*Math.sqrt(mult())));

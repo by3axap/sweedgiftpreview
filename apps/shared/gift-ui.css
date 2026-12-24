@@ -164,3 +164,9 @@ html{touch-action:manipulation}
  [data-game=maska] .card-tools .mini-btn{width:44px;height:44px}
  [data-game=maska] .face-hint{left:50%;top:23px;transform:translateX(-50%)}
 }
+/* Тянучка на телефоне: меню по содержимому, главная кнопка как у Пчёлки */
+@media (max-width:680px),(orientation:portrait) and (max-width:900px){
+ [data-game=tyanuchka] #dockWrap{align-items:center!important}
+ [data-game=tyanuchka] #dock{width:max-content!important}
+ [data-game=tyanuchka] #dock #save{flex:0 0 calc(100vw - 2*var(--g-pad) - 222px)}
+}

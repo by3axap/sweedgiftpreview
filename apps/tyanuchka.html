@@ -673,9 +673,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site .rec-badge{right:calc(72px + env(safe-area-inset-right,0px));top:calc(24px + env(safe-area-inset-top,0px))}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end24">
-<script src="shared/gift-end.js?v=20261224end24"></script>
-<script src="shared/marquee.js?v=20261224end24"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end25">
+<script src="shared/gift-end.js?v=20261224end25"></script>
+<script src="shared/marquee.js?v=20261224end25"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -1122,8 +1122,39 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
   // Набор строк. Все буквы одного размера и одной ширины: длинная строка уменьшает весь кегль, а не сжимается сама.
   // Расстояние между строками считается от края самих букв (по «Н»), выносные у «Й», «Ё», «Д» на него не влияют.
-  // Компьютер и первый алгоритм: обычные пропорции шрифта. Телефон, остальные алгоритмы: буквы вытянуты по высоте экрана,
-  // вытянутость одна на любой текст.
+  // Пропорции шрифта обычные во всех алгоритмах. На телефоне строки стоят теснее: просвет считается по самим буквам.
+  // Знаки над «Й» и «Ё» на телефоне чуть ниже обычных: иначе ради них пришлось бы раздвигать все строки.
+  var MARK = 0.62;
+  function markK(str) { return /\p{Extended_Pictographic}/u.test(str) ? 1 : MARK; }
+  function lowMark(up, cap, k) { return up > cap * 1.015 ? cap * 1.015 + (up - cap * 1.015) * k : up; }
+  var edges = {};
+  function edgeOf(font, str, T) { // нижний и верхний край букв по столбикам, шаг 4 px при кегле T
+    var key = font + '|' + str;
+    if (edges[key]) return edges[key];
+    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    g.font = font;
+    var m = g.measureText(str), l = m.actualBoundingBoxLeft || 0, w = Math.max(1, l + (m.actualBoundingBoxRight || m.width));
+    c.width = Math.ceil(w / 4) + 2; c.height = Math.ceil(T * 1.6 / 4);
+    g.setTransform(0.25, 0, 0, 0.25, 0, 0); g.font = font; g.fillText(str, l, T * 1.1);
+    var d = g.getImageData(0, 0, c.width, c.height).data, up = [], down = [];
+    for (var x = 0; x < c.width; x++) {
+      var a = -1, b = -1;
+      for (var y = 0; y < c.height; y++) if (d[(y * c.width + x) * 4 + 3] > 40) { if (a < 0) a = y; b = y + 1; }
+      up.push(a < 0 ? null : T * 1.1 - a * 4); down.push(a < 0 ? null : b * 4 - T * 1.1);
+    }
+    return edges[key] = { up: up, down: down, n: c.width };
+  }
+  function tightGap(font, lines, cap, T) {
+    var gap = cap * 0.055;
+    for (var i = 1; i < lines.length; i++) {
+      var a = edgeOf(font, lines[i - 1], T), b = edgeOf(font, lines[i], T), off = Math.round((b.n - a.n) / 2), k = markK(lines[i]);
+      for (var x = 0; x < a.n; x++) {
+        if (a.down[x] === null) continue;
+        for (var q = -2; q <= 2; q++) { var u = b.up[x + off + q]; if (u != null) gap = Math.max(gap, a.down[x] + lowMark(u, cap, k) - cap + cap * 0.03); }
+      }
+    }
+    return gap;
+  }
   var zone = null; // где на телефоне стоят буквы: по ним кадрируется видео
   function drawTightMultiLine(ctx, cw, ch, lines, maxWRatio, maxHRatio, weight, family) {
     var T = 240, phone = H > W;
@@ -1140,25 +1171,31 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     rows.forEach(function (r) { maxW = Math.max(maxW, r.w); });
     // выносные не должны касаться соседней строки: тогда отступ чуть больше, но одинаковый везде
     for (i = 1; i < rows.length; i++) if (rows[i].up > cap * 0.06 || rows[i - 1].down > cap * 0.06) gap = Math.max(gap, rows[i].up + rows[i - 1].down + cap * 0.045);
+    if (phone) {
+      gap = tightGap(ctx.font, lines, cap, T);
+      rows.forEach(function (r, n) { r.up = lowMark(r.up + cap, cap, markK(lines[n])) - cap; });
+    }
     var up = rows[0].up, down = rows[rows.length - 1].down, block = cap * rows.length + gap * (rows.length - 1);
 
-    var kx = cw / W, ky = ch / H, top = ch * (1 - maxHRatio) / 2, bottom = ch - top, availW = cw * maxWRatio, tall = 1;
+    var kx = cw / W, ky = ch / H, top = ch * (1 - maxHRatio) / 2, bottom = ch - top, availW = cw * maxWRatio;
     if (phone) {
       top = 71 * ky; bottom = (document.getElementById('dock').getBoundingClientRect().top - 12) * ky;
       zone = { y: (top + bottom) / 2 / ch, h: (bottom - top) / ch };
       availW = cw - 28 * kx;
-      if (state.effect !== 'stretch') { // «ПОТЯНИ МЕНЯ» занимает весь экран, этой вытянутости держатся и другие слова
-        var base = ink('ПОТЯНИ').w;
-        tall = Math.max(1, ((bottom - top) / ky) / (cap * (2 + TIGHT_GAP_RATIO)) / ((availW / kx) / base));
-      }
     }
     // s: масштаб в пикселях экрана; холст может быть сжат по одной из сторон, поэтому kx и ky отдельно
-    var s = Math.min(availW / kx / maxW, (bottom - top) / ky / ((block + (phone ? up + down : 0)) * tall));
-    var y = (top + bottom) / 2 + ((phone ? up - down : 0) - block) / 2 * s * tall * ky + cap * s * tall * ky;
+    var s = Math.min(availW / kx / maxW, (bottom - top) / ky / (block + (phone ? up + down : 0)));
+    var y = (top + bottom) / 2 + ((phone ? up - down : 0) - block) / 2 * s * ky + cap * s * ky;
     rows.forEach(function (r, n) {
       ctx.save();
-      ctx.translate((cw - r.w * s * kx) / 2, y + n * (cap + gap) * s * tall * ky);
-      ctx.scale(s * kx, s * tall * ky);
+      ctx.translate((cw - r.w * s * kx) / 2, y + n * (cap + gap) * s * ky);
+      ctx.scale(s * kx, s * ky);
+      if (phone && r.up > cap * 0.03 && markK(lines[n]) < 1) {
+        var c = -cap * 1.015;
+        ctx.save(); ctx.beginPath(); ctx.rect(-T, c, r.w + 2 * T, T * 3); ctx.clip(); ctx.fillText(lines[n], r.l, 0); ctx.restore();
+        ctx.beginPath(); ctx.rect(-T, c - T * 2, r.w + 2 * T, T * 2 + 0.5); ctx.clip();
+        ctx.translate(0, c * (1 - MARK)); ctx.scale(1, MARK);
+      }
       ctx.fillText(lines[n], r.l, 0);
       ctx.restore();
     });
@@ -2070,6 +2107,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="shared/panel.js?v=20261224end24"></script>
+<script src="shared/panel.js?v=20261224end25"></script>
 </body>
 </html>

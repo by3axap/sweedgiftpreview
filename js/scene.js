@@ -216,7 +216,7 @@ var CANDY_ORDER=['pchelka','mms','maska','santa','bounty','batonchik','sibir','t
 var CANDY_SIZE={pchelka:.162,mms:.175,maska:.162,santa:.186,bounty:.166,batonchik:.158,sibir:.162,tyanuchka:.158,sufle:.148};
 var orbitGroup=new THREE.Group();orbitGroup.visible=false;S2.add(orbitGroup);
 var candyItems=[],candyById={},candyMeshes=[],candiesLoaded=0,candiesMissing=0;
-var orbitAngle=0,orbitSpeedCur=.20,orbitScrollVel=0,candySpinBoost=0,candySpinExtra=0;
+var orbitAngle=0,orbitSpeedCur=.20,orbitScrollVel=0,candySpinBoost=0;
 var hoverCandyId=null;
 var MOB_Y=.268,MOB_SC=1.6,mobY=null; // высота и размер конфеты на телефоне; mobY: где её центр на экране, px
 var mobileIndex=0,mobilePos=0,mobileSwipeOffset=0;
@@ -255,7 +255,7 @@ function loadCandies(){
  var total=CANDY_ORDER.length,first=CANDY_ORDER[0];
  CANDY_ORDER.forEach(function(id){
   if(id===first)return; // первая уже здесь: на ней заранее собран шейдер конфет
-  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261224gh28';
+  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261224gh31';
   s.onload=s.onerror=function(){arrived[id]=true;s.remove()};
   document.body.appendChild(s);
  });
@@ -315,15 +315,10 @@ function parseCandy(idx,done){
    slot.add(inner);
    orbitGroup.add(slot);
    var sgn=(idx%2===0)?1:-1;
-   // поворот, который кладёт длинную сторону конфеты вдоль экрана
-   var align=new THREE.Quaternion(),AX=new THREE.Vector3(1,0,0);
-   if(size.y>=size.x&&size.y>=size.z)align.setFromUnitVectors(new THREE.Vector3(0,1,0),AX);
-   else if(size.z>size.x)align.setFromUnitVectors(new THREE.Vector3(0,0,1),AX);
-   var item={align:align,
+   var item={upright:size.y>size.x,lean:sgn*(size.y>size.x?.05:.12),spin:0,age:0,w:1,
     id:id,idx:idx,slot:slot,inner:inner,radius:targetSz*.56,
     appear:0,hoverSc:1,late:current>.5, // догрузилась при открытой коробке: вылетает плавно
     angleOffset:(idx/total)*Math.PI*2,
-    rx0:(idx*1.17)%6.28,ry0:(idx*2.09)%6.28,rz0:(idx*.83)%6.28,
     vrx:sgn*(.20+(idx%3)*.07),
     vry:(idx%3===1?-1:1)*(.42+(idx%4)*.08),
     vrz:-sgn*(.14+((idx+1)%3)*.05),
@@ -338,7 +333,17 @@ function parseCandy(idx,done){
   },function(e){console.error('Candy load error:',id,e);candiesMissing++;done()});
 }
 
-var _e=new THREE.Euler();
+var _e=new THREE.Euler(),_q=new THREE.Quaternion(),_m=new THREE.Matrix4(),_u=new THREE.Vector3();
+// Поворот конфеты относительно положения «этикеткой к камере»
+function faceCamera(it,x,y,z,order){
+ _u.setFromMatrixColumn(cam.matrixWorld,1);
+ it.inner.quaternion.setFromRotationMatrix(_m.lookAt(cam.position,it.slot.position,_u)).multiply(_q.setFromEuler(_e.set(x,y,z,order)));
+}
+// Сначала конфета показывает этикетку, примерно через секунду начинает плавно раскручиваться
+function spinUp(it,shown,dt){
+ it.age=shown?it.age+dt:0;
+ return smooth(.9,2.6,it.age)*dt;
+}
 
 var mobC=new THREE.Vector3(),mobR=new THREE.Vector3();
 function stepCandies(dt){
@@ -352,7 +357,6 @@ function stepCandies(dt){
  var baseSpeed=(hoverCandyId&&wantOpen&&!mob)?0.035:0.20;
  orbitSpeedCur+=(baseSpeed-orbitSpeedCur)*(1-Math.exp(-dt*5.5));
  orbitAngle+=dt*(orbitSpeedCur+orbitScrollVel);
- candySpinExtra+=dt*candySpinBoost;
 
  // Плавная интерполяция позиции мобильной карусели
  var diff=mobileIndex-mobilePos;
@@ -376,7 +380,7 @@ function stepCandies(dt){
   if(!wantOpen)it.late=false;
   var visK=it.late?it.appear:Math.max(it.appear,openK);
   if(visK<.002){
-   it.appear=0;
+   it.appear=0;it.spin=it.age=0;it.w=1;
    it.slot.scale.setScalar(.0001);
    it.slot.position.set(cx,0.05,cz);
    continue;
@@ -390,6 +394,7 @@ function stepCandies(dt){
    rel=((rel+N*100+N/2)%N)-N/2;
    var absR=Math.abs(rel);
    if(absR>1.45){
+    it.spin=it.age=0;it.w=1;
     it.slot.scale.setScalar(.0001);
     continue;
    }
@@ -405,9 +410,17 @@ function stepCandies(dt){
    );
    var scMob=Math.max(.0001,e*(MOB_SC*centerFade+0.001));
    it.slot.scale.setScalar(scMob);
-   // лежит почти горизонтально и крутится вокруг длинной оси: видна со всех сторон, но не закрывает кнопку
-   _e.set(clock*.55+it.rx0,Math.sin(clock*.5+it.bobPh)*.35-rel*1.4,(it.id==='santa'?.42:.16)+Math.sin(clock*.62+it.bobPh)*.14,'ZYX');
-   it.inner.quaternion.setFromEuler(_e).multiply(it.align);
+   it.spin+=spinUp(it,e>.95&&absR<.2,dt);
+   if(absR>.5){ // ушла с экрана: незаметно возвращается к этикетке, чтобы следующий свайп снова показал её
+    it.w*=Math.exp(-dt*9);
+    if(it.w<.01){it.spin=0;it.w=1}
+   }else it.w=it.spin?Math.min(1,it.w+dt*3):1;
+   var roll=it.spin*.55%(Math.PI*2),sway=Math.sin(it.spin*.5)*.35;
+   if(roll>Math.PI)roll-=Math.PI*2;
+   roll*=it.w;sway*=it.w;
+   var lean=Math.abs(it.lean)+Math.sin(it.spin*.62)*.14*it.w;
+   // крутится вокруг своей длинной оси, не закрывая кнопку
+   if(it.upright)faceCamera(it,sway*.6,roll-rel*.6,lean,'ZXY');else faceCamera(it,roll,sway-rel*.6,lean,'ZYX');
   }else{
    // Десктоп: экваториальная орбита над коробкой + вращение вокруг своих осей
    var cy=0.245,rx=0.365,rz=0.265,tilt=0.105;
@@ -425,11 +438,8 @@ function stepCandies(dt){
    it.hoverSc+=(hGoal-it.hoverSc)*(1-Math.exp(-dt*10));
    var scDesk=Math.max(.0001,e*it.hoverSc);
    it.slot.scale.setScalar(scDesk);
-   it.inner.rotation.set(
-    it.rx0+clock*it.vrx+candySpinExtra*it.vrx*2.4,
-    it.ry0+clock*it.vry+candySpinExtra*it.vry*2.8,
-    it.rz0+clock*it.vrz+candySpinExtra*it.vrz*2.2
-   );
+   it.spin+=spinUp(it,e>.95,dt)*(1+candySpinBoost*2.4);
+   faceCamera(it,it.spin*it.vrx,it.spin*it.vry,it.lean+it.spin*it.vrz,'XYZ');
   }
  }
  orbitGroup.visible=anyVis;

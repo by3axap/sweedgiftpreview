@@ -598,9 +598,9 @@ input[type="range"] {
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end32">
-<script src="shared/gift-end.js?v=20261224end32"></script>
-<script src="shared/marquee.js?v=20261224end32"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end33">
+<script src="shared/gift-end.js?v=20261224end33"></script>
+<script src="shared/marquee.js?v=20261224end33"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -633,7 +633,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
           <button class="brush" type="button" data-preset="chrome" aria-label="Хром"></button>
           <button class="brush" type="button" data-preset="tinsel" aria-label="Мишура"></button>
         </div>
-        <label class="row"><span>Толщина</span><input id="i-size" type="range" min="4" max="95" value="38"><output id="l-size">38</output></label>
+        <label class="row"><span>Толщина</span><input id="i-size" type="range" min="2" max="95" value="38"><output id="l-size">38</output></label>
       </div>
 
       <!-- Eraser pane -->
@@ -642,7 +642,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
           <span>Ластик</span>
           <button class="pclose" type="button" data-close aria-label="Закрыть">×</button>
         </div>
-        <label class="row"><span>Размер</span><input id="i-esize" type="range" min="10" max="95" value="38"><output id="l-esize">38</output></label>
+        <label class="row"><span>Размер</span><input id="i-esize" type="range" min="2" max="95" value="38"><output id="l-esize">38</output></label>
       </div>
 
       <!-- Background Underlay Text pane (modeled after reference app) -->
@@ -818,6 +818,25 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     return v.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
   }
 
+  // Узкая карточка: строки переносятся, если при размере s не помещаются в ширину
+  function wrapLines(lines, s, maxW, setF, c) {
+    setF(s);
+    if (lines.every(l => c.measureText(l).width <= maxW)) return lines;
+    const words = lines.join(' ').split(' '), fits = t => c.measureText(t).width <= maxW;
+    const fill = lim => words.reduce((r, q) => {
+      const t = r.length ? r[r.length - 1] + ' ' + q : q;
+      if (r.length && c.measureText(t).width <= lim) r[r.length - 1] = t; else r.push(q);
+      return r;
+    }, []);
+    let best = fill(maxW);
+    for (let lim = maxW; lim > maxW * 0.5; lim -= maxW * 0.02) { // строки ровнее по длине при том же их числе
+      const t = fill(lim);
+      if (t.length > best.length) break;
+      if (t.every(fits)) best = t;
+    }
+    return best;
+  }
+
   // Размер слова в центре для заданного кадра
   function midSize(width, height) {
     const lines = splitLines(poster.mid);
@@ -826,10 +845,26 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     const c = document.createElement('canvas').getContext('2d');
     c.font = `${isScript ? 400 : 700} 100px ${isScript ? SCRIPT_FONT : SANS_FONT}`;
     if (!isScript && 'letterSpacing' in c) c.letterSpacing = '-3px';
-    const w = Math.max(...lines.map(l => c.measureText(l).width), 1);
-    const fitW = (Math.max(40, width * 0.88) * (isScript ? 0.78 : 0.90)) / w * 100;
-    const fitH = (height * (isScript ? 0.34 : 0.24)) / Math.max(1, lines.length * 0.95);
-    return Math.max(18, Math.min(fitW, fitH) * poster.midScale);
+    return midFit(lines.map(l => c.measureText(l).width), width, height, isScript);
+  }
+
+  // Размер задаёт первая строка: новые строки её не уменьшают, пока сами помещаются в кадр
+  const midLead = isScript => isScript ? 0.31 : 0.85;
+  function midFit(widths, width, height, isScript) {
+    const one = width * 0.88 * (isScript ? 0.78 : 0.90) / Math.max(1, widths[0]) * 100;
+    const own = Math.min(one, height * (isScript ? 0.34 : 0.24)) * poster.midScale;
+    const all = width * (isScript ? 0.9 : 0.95) / Math.max(...widths, 1) * 100; // самая длинная строка не вылезает за края
+    const tall = height * 0.66 / (0.8 + (widths.length - 1) * midLead(isScript));
+    return Math.max(18, widths.length > 1 ? Math.min(own, all, tall) : own);
+  }
+
+  function midWidth(width, height) { // ширина самой длинной строки слова
+    const isScript = poster.midFont === 'script', s = midSize(width, height);
+    const c = document.createElement('canvas').getContext('2d');
+    c.font = `${isScript ? 400 : 700} ${s}px ${isScript ? SCRIPT_FONT : SANS_FONT}`;
+    if (!isScript && 'letterSpacing' in c) c.letterSpacing = `${-0.03 * s}px`;
+    c.textAlign = 'center'; // росчерки выходят за ширину строки, поэтому считаем по самим буквам
+    return Math.max(1, ...splitLines(poster.mid).map(l => { const m = c.measureText(l); return 2 * Math.max(m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.width / 2); }));
   }
 
   // o.k, o.dx, o.dy: масштаб и сдвиг слова вместе с рисунком; o.top, o.bottom: занятые края карточки
@@ -844,18 +879,20 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     const maxW = Math.max(40, width - padX * 2);
 
     // 1. Top block (bold compact sans-serif)
-    const L1 = splitLines(poster.top);
+    const ed = o.px ? { w: stage.clientWidth * o.px, h: stage.clientHeight * o.px } : { w: width, h: height };
+    let L1 = splitLines(poster.top);
     if (L1.length) {
       targetCtx.textBaseline = 'top';
       const setTopF = s => {
         targetCtx.font = `700 ${s}px ${SANS_FONT}`;
         if ('letterSpacing' in targetCtx) targetCtx.letterSpacing = `${(-0.025 * s).toFixed(2)}px`;
       };
-      const baseMax = Math.min(height * 0.044, width * 0.052, 46);
+      const baseMax = Math.min(ed.h * 0.044, ed.w * 0.052, 46 * (o.px || 1));
+      if (o.px) L1 = wrapLines(L1, baseMax * 0.84, maxW, setTopF, targetCtx);
       const minW = Math.max(...L1.map(l => { setTopF(100); return targetCtx.measureText(l).width; }), 1);
       const s = Math.max(10, Math.min(baseMax, (maxW / minW) * 100));
       setTopF(s);
-      const lh = s * 1.06;
+      const lh = s * 0.89;
       const startY = Math.max(16, height * 0.045, (o.top || 0) + height * 0.02);
       L1.forEach((line, i) => targetCtx.fillText(line, width / 2, startY + i * lh));
       if ('letterSpacing' in targetCtx) targetCtx.letterSpacing = '0px';
@@ -872,12 +909,9 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         targetCtx.font = `${weight} ${s}px ${fam}`;
         if ('letterSpacing' in targetCtx) targetCtx.letterSpacing = isScript ? '0px' : `${(-0.03 * s).toFixed(2)}px`;
       };
-      const maxLineW = Math.max(...L2.map(l => { setMidF(100); return targetCtx.measureText(l).width; }), 1);
-      const fitW = (maxW * (isScript ? 0.78 : 0.90)) / maxLineW * 100;
-      const fitH = (height * (isScript ? 0.34 : 0.24)) / Math.max(1, L2.length * 0.95);
-      const s = Math.max(18, Math.min(fitW, fitH) * poster.midScale) * (o.k || 1);
+      const s = midSize(width, height) * (o.k || 1);
       setMidF(s);
-      const lh = s * (isScript ? 0.92 : 0.98);
+      const lh = s * midLead(isScript);
       const totalH = lh * (L2.length - 1);
       const cy = height * 0.48 - totalH / 2 + (o.dy || 0);
       L2.forEach((line, i) => targetCtx.fillText(line, width / 2 + (o.dx || 0), cy + i * lh));
@@ -885,18 +919,19 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     }
 
     // 3. Bottom caption (clean above the floating dock)
-    const L3 = splitLines(poster.bot);
+    let L3 = splitLines(poster.bot);
     if (L3.length) {
       targetCtx.textBaseline = 'bottom';
       const setBotF = s => {
         targetCtx.font = `500 ${s}px ${SANS_FONT}`;
         if ('letterSpacing' in targetCtx) targetCtx.letterSpacing = `${(-0.01 * s).toFixed(2)}px`;
       };
-      const baseMax = Math.min(height * 0.022, width * 0.026, 20);
+      const baseMax = Math.min(ed.h * 0.022, ed.w * 0.026, 20 * (o.px || 1));
+      if (o.px) L3 = wrapLines(L3, baseMax * 0.9, maxW * 0.98, setBotF, targetCtx);
       const maxLineW = Math.max(...L3.map(l => { setBotF(100); return targetCtx.measureText(l).width; }), 1);
-      const s = Math.max(9, Math.min(baseMax, (maxW * 0.88 / maxLineW) * 100));
+      const s = Math.max(9, Math.min(baseMax, (maxW * (o.px ? 0.98 : 0.88) / maxLineW) * 100));
       setBotF(s);
-      const lh = s * 1.28;
+      const lh = s * 1;
       // Leave room for bottom floating dock (~96px on CSS pixels)
       const cssH = Math.max(1, stage.clientHeight || height);
       const dockReserve = o.bottom === undefined ? (96 / cssH) * height : o.bottom + height * 0.03;
@@ -1133,16 +1168,20 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       const y0 = Math.max(h * 0.15, top + h * 0.12);
       const y1 = h - Math.max(h * 0.19, bottom + h * 0.09);
       const box = strokesBox();
-      let k = word, dx = 0, dy = 0;
+      const card = document.querySelector('.ge-card'), px = w / ((card && card.clientWidth) || (isMobileView ? stage.clientWidth - 20 : 420));
+      // слово на карточке того же размера, что в редакторе; если так оно не влезает, то во всю ширину
+      const keep = Math.min(px * stage.clientWidth / W, w * 0.94 / midWidth(W, H));
+      const hasWord = splitLines(poster.mid).length > 0;
+      let k = hasWord ? keep : word, dx = 0, dy = 0;
       if (box) {
         const bw = Math.max(1, box.x1 - box.x0), bh = Math.max(1, box.y1 - box.y0);
-        k = Math.min(w * 0.9 / bw, (y1 - y0) / bh, word * 1.7);
+        if (!hasWord) k = Math.min(w * 0.9 / bw, (y1 - y0) / bh, word * 1.7); // без слова рисунок просто вписан в карточку
         // сдвигаем ровно настолько, чтобы рисунок поместился целиком
-        const hold = (a, b, lo, hi) => a < lo ? lo - a : b > hi ? hi - b : 0;
+        const hold = (a, b, lo, hi) => b - a > hi - lo + 1 ? 0 : a < lo ? lo - a : b > hi ? hi - b : 0;
         dx = hold(w / 2 + (box.x0 - W / 2) * k, w / 2 + (box.x1 - W / 2) * k, w * 0.05, w * 0.95);
         dy = hold(h * 0.48 + (box.y0 - H * 0.48) * k, h * 0.48 + (box.y1 - H * 0.48) * k, y0, y1);
       }
-      drawPoster(o, w, h, { k: k / word, dx, dy, top, bottom });
+      drawPoster(o, w, h, { k: k / word, dx, dy, top, bottom, px });
       const ox = w / 2 - W / 2 * k + dx, oy = h * 0.48 - H * 0.48 * k + dy;
       paintStrokes(o, w, h, k, ox, oy, box);
       return c;
@@ -1947,6 +1986,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   window.addEventListener('resize', resizeBuffer);
 })();
 </script>
-<script src="shared/panel.js?v=20261224end32"></script>
+<script src="shared/panel.js?v=20261224end33"></script>
 </body>
 </html>

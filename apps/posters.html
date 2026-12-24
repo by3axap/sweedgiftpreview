@@ -404,9 +404,9 @@
 #toast{background:#000;font:500 13px/1.25 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif}
 @media (max-width:520px){.act-btn{padding:0 10px;font-size:14px}}
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end30">
-<script src="shared/gift-end.js?v=20261224end30"></script>
-<script src="shared/marquee.js?v=20261224end30"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end31">
+<script src="shared/gift-end.js?v=20261224end31"></script>
+<script src="shared/marquee.js?v=20261224end31"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -742,20 +742,20 @@ const STAR_PAL = ['#ff1800', '#00e676', '#ffd400', '#0055ff', '#ff00a8', '#8c1af
 let trickDeck = [];
 function nextTricks() {
   if (!trickDeck.length) {
-    trickDeck = ['star', 'star', 'star', 'wire', 'wire', 'wire', 'star wire', 'star pill', 'wire pill', 'pill', '', ''];
+    trickDeck = ['star', 'star', 'star wire', 'star wire', 'wire', 'wire', 'wire pill', 'pill', 'pill', '', '', ''];
     for (let i = trickDeck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [trickDeck[i], trickDeck[j]] = [trickDeck[j], trickDeck[i]]; }
   }
   return trickDeck.pop();
 }
-// Звёзды только в одном слове, все обычные пятиконечные; меняются размер, цвета, плотность и обводка слова
+// Звёзды только в одном слове: все одного размера, стоят ровно и редко, как на заставке «Маски».
+// От постера к постеру меняются размер, шаг, цвета и обводка слова
 function makeStars(r) {
-  const n = pick(r, [1, 1, 2, 3, 4, 5]), pool = STAR_PAL.slice(), cols = [];
+  const n = pick(r, [1, 1, 1, 2, 3]), pool = STAR_PAL.slice(), cols = [];
   while (cols.length < n) cols.push(pool.splice((r() * pool.length) | 0, 1)[0]);
   return {
     slot: pick(r, [0, 1, 2]), word: r(), cols,
-    kind: pick(r, ['small', 'mid', 'big', 'big', 'mix', 'mix', 'mix']),
-    gap: 0.06 + r() * 0.22, tilt: r() < 0.35 ? 0 : 0.5 + r() * 0.6, seed: r() * 1e9 | 0,
-    ol: pick(r, [null, null, 'thin', 'solid', 'pat']), pat: pick(r, ['check', 'vstripe', 'hstripe', 'dstripe', 'dots'])
+    size: pick(r, [1.15, 1.5, 1.5, 1.9, 2.3]), step: pick(r, [1, 1.12, 1.3]), dx: r(), // size: в толщинах штриха буквы
+    ol: pick(r, ['line', 'line', 'line', null, 'solid', 'pat']), pat: pick(r, ['check', 'vstripe', 'hstripe', 'dstripe', 'dots'])
   };
 }
 // Контурное слово: заливки нет, есть только линия. Обводка и паттерн тоже нарисованы линией
@@ -763,8 +763,7 @@ function makeWire(r) {
   return {
     slot: pick(r, [0, 1, 2]), word: r(), tone: r(), tone2: r(),
     lw: pick(r, [5, 6, 8, 11]), band: r() < 0.45, bandW: 22 + r() * 16,
-    pat: pick(r, ['stars', 'stars', 'dots', 'check', 'vstripe', 'hstripe', 'dstripe']), fill: r() < 0.45,
-    stars: { cols: [BK], kind: pick(r, ['small', 'mid', 'big', 'mix', 'mix']), gap: 0.1 + r() * 0.2, tilt: 0.6, seed: r() * 1e9 | 0 }
+    pat: pick(r, ['dots', 'check', 'vstripe', 'hstripe', 'dstripe']), fill: r() < 0.45
   };
 }
 function makePill(r, ap) {
@@ -779,7 +778,7 @@ function makePill(r, ap) {
 function starPath(px, x, y, rad, rot) {
   px.beginPath();
   for (let i = 0; i < 10; i++) {
-    const a = rot - Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? rad * 0.46 : rad;
+    const a = rot - Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? rad * 0.382 : rad;
     px.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
   }
   px.closePath();
@@ -788,28 +787,24 @@ function starPath(px, x, y, rad, rot) {
 const STAR_TILES = new Map();
 // Толщина штриха букв при кегле 100: звёзды не должны быть шире буквы, иначе их не узнать
 const stemOf = f => f.includes('"5by7"') ? 13 : f.includes('Ekaterina') ? 7 : f.includes('CondensedBlack') ? 24 : f.includes('"Oswald"') ? 18 : 15;
-// Поперечник звёзд в толщинах штриха буквы и сколько их пробовать поставить
-const STAR_SIZES = { small: [[0.62, 70]], mid: [[0.95, 60], [0.45, 40]], big: [[2.1, 9], [1.5, 14], [0.6, 60]], mix: [[1.7, 6], [1.1, 16], [0.7, 40], [0.38, 90]] };
-// line: толщина линии, если звёзды контурные; тогда плитка прозрачная
-function starTile(st, base, cols, line) {
-  const key = [st.seed, st.kind, base, cols, line && line.toFixed(1)].join();
+// Поперечник звезды и шаг сетки: stem — толщина штриха, high — высота букв
+function starGrid(st, stem, high) {
+  const d = Math.min(high * 0.32, stem * st.size), row = Math.max(d * 1.21, high / 5.5) * st.step;
+  return { d, row, col: row * 1.24 };
+}
+// Плитка: ряды через один сдвинуты на полшага. d, row, col в точках; line: толщина линии, если звёзды контурные
+function starTile(cols, base, { d, row, col }, line) {
+  const key = [cols, base, d.toFixed(1), row.toFixed(1), line && line.toFixed(1)].join();
   let tile = STAR_TILES.get(key);
   if (tile) return tile;
-  const r = rng(st.seed), U = 64, w = U * (st.kind === 'small' ? 5 : st.kind === 'mid' ? 6 : 8); // U: толщина штриха
-  tile = document.createElement('canvas'); tile.width = tile.height = w * 2;
-  const px = tile.getContext('2d'), put = []; px.scale(2, 2); px.lineJoin = 'round';
-  if (base) { px.fillStyle = base; px.fillRect(0, 0, w, w); }
-  const far = (a, b) => { const d = Math.abs(a - b); return Math.min(d, w - d); };
-  for (const [size, tries] of STAR_SIZES[st.kind]) for (let i = 0, n = tries * 4; i < n; i++) {
-    const rad = U * size * (0.9 + r() * 0.2) / 2, x = r() * w, y = r() * w;
-    if (put.some(q => Math.hypot(far(x, q.x), far(y, q.y)) < (rad + q.rad) * (0.86 + st.gap))) continue;
-    put.push({ x, y, rad });
-    const rot = (r() - 0.5) * st.tilt, col = cols[(r() * cols.length) | 0];
-    for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) {
-      if (x + ox + rad < 0 || x + ox - rad > w || y + oy + rad < 0 || y + oy - rad > w) continue;
-      starPath(px, x + ox, y + oy, rad, rot);
-      px.fillStyle = px.strokeStyle = col; px.lineWidth = line || rad * 0.08; px.stroke(); if (!line) px.fill();
-    }
+  const n = cols.length, w = Math.max(8, Math.round(col * n)), h = Math.max(8, Math.round(row * 2 * n));
+  tile = document.createElement('canvas'); tile.width = w; tile.height = h;
+  const px = tile.getContext('2d'); px.lineJoin = 'round';
+  if (base) { px.fillStyle = base; px.fillRect(0, 0, w, h); }
+  for (let a = -1; a <= n * 2; a++) for (let b = -1; b <= n; b++) {
+    starPath(px, (b + (a & 1 ? 0.75 : 0.25)) * w / n, (a + 0.5) * h / (n * 2), d / 2, 0);
+    px.fillStyle = px.strokeStyle = cols[(((a >> 1) + b) % n + n) % n];
+    if (line) { px.lineWidth = line; px.stroke(); } else px.fill();
   }
   if (STAR_TILES.size > 24) STAR_TILES.clear();
   STAR_TILES.set(key, tile);
@@ -817,9 +812,11 @@ function starTile(st, base, cols, line) {
 }
 function starFill(c, st, base, sx, sy, fontCss) {
   let cols = st.cols.filter(x => apart(x, base) > 150);
-  if (!cols.length) cols = [lum(base) < 132 ? '#ffd400' : '#ff00a8'];
-  const pat = c.createPattern(starTile(st, base, cols), 'repeat'), k = stemOf(fontCss) * Math.min(sx, sy * 1.3) / 128;
-  pat.setTransform(new DOMMatrix([k / sx, 0, 0, k / sy, 0, 0]));
+  if (!cols.length) cols = [lum(base) < 132 ? '#ffd400' : '#ff0000'];
+  const g = starGrid(st, stemOf(fontCss) * sx, 74 * sy), u = Math.min(c.getTransform().a / sx, 300 / g.d);
+  const pat = c.createPattern(starTile(cols, base, { d: g.d * u, row: g.row * u, col: g.col * u }), 'repeat');
+  // верхний ряд начинается сразу под верхним краем букв
+  pat.setTransform(new DOMMatrix([1 / u / sx, 0, 0, 1 / u / sy, st.dx * g.col / sx, -74 + g.row * 0.2 / sy]));
   return pat;
 }
 
@@ -829,7 +826,7 @@ const sheetOf = (w, h) => { const q = document.createElement('canvas'); q.width 
 function grow(src, rad) {
   let from = src;
   for (const part of rad > 14 ? [0.4, 0.6] : [1]) {
-    const q = sheetOf(src.width, src.height), g = q.getContext('2d'), d = rad * part, n = d > 16 ? 28 : d > 8 ? 20 : 12;
+    const q = sheetOf(src.width, src.height), g = q.getContext('2d'), d = rad * part, n = d > 16 ? 20 : d > 8 ? 16 : 12;
     for (let i = 0; i < n; i++) g.drawImage(from, Math.cos(i / n * 2 * Math.PI) * d, Math.sin(i / n * 2 * Math.PI) * d);
     g.drawImage(from, 0, 0);
     if (from !== src) from.width = from.height = 1;
@@ -864,16 +861,15 @@ function wireWord(mask, o) {
     b.drawImage(shape, 0, 0);
     if (less) { b.globalCompositeOperation = 'destination-out'; b.drawImage(less, 0, 0); }
     b.globalCompositeOperation = 'source-in';
-    const star = kind === 'stars', k = star ? size / 128 : 1;
-    const p = b.createPattern(star ? starTile(o.stars, null, [col], line / size * 64) : wireTile(kind, col, line, Math.max(8, Math.round(size))), 'repeat');
-    if (star) p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+    const star = kind === 'stars';
+    const p = b.createPattern(star ? starTile([col], null, o.grid, line) : wireTile(kind, col, line, Math.max(8, Math.round(size))), 'repeat');
     b.fillStyle = p; b.fillRect(0, 0, w, h);
     g.drawImage(q, 0, 0); q.width = q.height = 1;
   };
-  if (o.inPat) inside(mask, null, o.inPat, o.col2, o.inPat === 'stars' ? o.stem : Math.max(o.stem * 0.62, o.lw * 3));
+  if (o.inPat) inside(mask, null, o.inPat, o.col2, Math.max(o.stem * 0.62, o.lw * 3));
   if (o.band) {
     const thick = grow(mask, o.band);
-    if (o.bandPat) inside(thick, mask, o.bandPat, o.col2, o.bandPat === 'stars' ? o.band * 1.3 : Math.max(o.band * 0.62, o.lw * 3));
+    if (o.bandPat) inside(thick, mask, o.bandPat, o.col2, Math.max(o.band * 0.62, o.lw * 3));
     ring(thick, o.col2); thick.width = thick.height = 1;
   }
   ring(mask, o.col);
@@ -995,7 +991,7 @@ function drawWildLetterRow(c, letters, rowY, rowH, marginX, stars, wire, tool) {
       c.lineWidth = 2.0 / avgS;
       c.strokeText(l.ch, 0, 0);
     } else {
-      if (star && stars.ol) { c.strokeStyle = apart(l.col, BK) > 150 ? BK : WH; c.lineWidth = 26 / avgS; c.strokeText(l.ch, 0, 0); }
+      if (star && stars.ol) { c.strokeStyle = apart(l.col, BK) > 150 ? BK : WH; c.lineWidth = 22 / avgS; c.strokeText(l.ch, 0, 0); }
       c.fillStyle = c.strokeStyle = star ? starFill(c, stars, l.col, sx, sy, fontCss) : l.col;
       c.lineWidth = (l.fat || 7.5) / avgS;
       c.strokeText(l.ch, 0, 0);
@@ -1005,12 +1001,12 @@ function drawWildLetterRow(c, letters, rowY, rowH, marginX, stars, wire, tool) {
   }
   if (mine.length) {
     const x0 = mine[0][1], end = mine[mine.length - 1], x1 = end[1] + availW * (end[0].wRatio / totalWeight), pad = rowH * 0.3;
-    const set = tool.wireSet({ ...wire, band: wire.band && mine.length < 6 }, tool.groundsAt(x0, rowY, x1 - x0, rowH), c.getTransform().a, 26, { fill: mine[0][0].col });
+    const set = tool.wireSet({ ...wire, band: wire.band && mine.length < 6 }, tool.groundsAt(x0, rowY, x1 - x0, rowH), c.getTransform().a, 30, { fill: mine[0][0].col, starry: tool.starry, high: rowH * 0.7 });
     // буквы по одной, чтобы контур соседних не слипался
     for (const [l, x] of mine) {
       const sw = availW * (l.wRatio / totalWeight);
-      tool.paintWire({ x: x - sw * 0.4, y: rowY - pad, w: sw * 1.8, h: rowH + pad * 2 }, set, g => {
-        const [sx, sy] = place(g, { ...l, fillX: 0.94 }, x, stemOf(l.fontCss) < 10 ? bold : l.fontCss); g.lineWidth = 3 / Math.max(0.28, (sx + sy) / 2);
+      tool.paintWire({ x: x - sw * 0.04, y: rowY - pad, w: sw * 1.08, h: rowH + pad * 1.6 }, set, g => {
+        const [sx, sy] = place(g, { ...l, fillX: 0.94 }, x, stemOf(l.fontCss) < (tool.starry ? 15 : 10) ? bold : l.fontCss); g.lineWidth = 3 / Math.max(0.28, (sx + sy) / 2);
         g.strokeText(l.ch, 0, 0); g.fillText(l.ch, 0, 0);
       });
     }
@@ -1349,6 +1345,7 @@ function buildSceneForWord(rawInput, seed) {
   if (ill) ill.lw = pick(rt, [0.25, 0.25, 0.31, 0.37, 0.44, 0.5]);
   const stars = trick.includes('star') ? makeStars(rt) : null;
   const wire = trick.includes('wire') ? makeWire(rt) : null;
+  if (stars && wire) { stars.slot = wire.slot; stars.word = wire.word; } // контурное слово с контурными звёздами
   const pill = trick.includes('pill') ? makePill(rt, ap) : null;
 
   return {
@@ -1643,10 +1640,11 @@ function paintPoster(c, sc) {
   const wireSet = (wr, near, k, stem, opts = {}) => {
     const col = wireTone(wr.tone, near, opts.fill), col2 = wr.tone2 < 0.45 ? col : wireTone(wr.tone2, near, opts.fill);
     const band = opts.outerW ? Math.min(34, opts.outerW * 0.46) : opts.innerStroke ? wr.lw * 2.6 : wr.band ? wr.bandW : 0;
-    const bandPat = band > 16 && (opts.outerW ? opts.patKind || 'check' : wr.band && !wr.fill ? wr.pat : null);
-    const own = sc.stars && starsFor(wr.slot) ? 'stars' : null; // выпали и звёзды: они тоже контурные
-    const inPat = stem < 22 ? null : own || (wr.fill && !bandPat ? wr.pat : null);
-    return { lw: wr.lw * k, band: band * k, bandPat, inPat, col, col2, stem: stem * k, u: k, stars: own ? { ...sc.stars, tilt: 0.6 } : wr.stars };
+    const own = opts.starry ? 'stars' : null; // выпали и звёзды: они тоже контурные, обводка тогда просто второй линией
+    const bandPat = !own && band > 16 && (opts.outerW ? opts.patKind || 'check' : wr.band && !wr.fill ? wr.pat : null);
+    const inPat = own || (stem < 22 ? null : wr.fill && !bandPat ? wr.pat : null);
+    const grid = own && starGrid(sc.stars, stem, opts.high);
+    return { lw: wr.lw * k, band: band * k, bandPat, inPat, col, col2, stem: stem * k, u: k, grid: own && { d: grid.d * k, row: grid.row * k, col: grid.col * k } };
   };
   // Рисует контурное слово: draw(g) ставит силуэт в координатах постера, box — его границы
   const paintWire = (box, set, draw, glow) => {
@@ -1704,7 +1702,7 @@ function paintPoster(c, sc) {
         const mask = sheetOf(cv.width, cv.height), q = mask.getContext('2d');
         q.font = fontCss; if ('letterSpacing' in q) q.letterSpacing = c.letterSpacing;
         q.setTransform(g.getTransform()); q.fillText(word, at, 0);
-        const set = wireSet({ ...wire, band: false }, [bare ? groundsAt(x, y, w, h)[0] || WH : pl.fill], u, stemOf(fontCss) * sx / u);
+        const set = wireSet({ ...wire, band: false }, [bare ? groundsAt(x, y, w, h)[0] || WH : pl.fill], u, stemOf(fontCss) * sx / u, { starry: starsFor(wire.slot), high: h * 0.85 });
         set.col = pl.ink; set.col2 = pl.ink;
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(wireWord(mask, set), 0, 0); g.restore();
         return;
@@ -1724,12 +1722,13 @@ function paintPoster(c, sc) {
   const drawZoneWord = (txt, x, y, w, h, opts) => {
     const slot = slotOf(txt), wire = wireFor(slot), stars = wire ? null : starsFor(slot);
     if (pillFor(slot)) { drawPillWord(txt, x, y, w, h, (opts && opts.fontCss) || fCondBlk, stars, wire); return; }
-    if (stars) { // в тонких, точечных и прописных буквах звёзд не разглядеть: берём жирный шрифт
+    const starry = wire && starsFor(slot);
+    if (stars || starry) { // в тонких, точечных и прописных буквах звёзд не разглядеть: берём жирный шрифт
       opts = { ...opts };
       if (opts.fontCss !== fOswald && opts.fontCss !== fBold) opts.fontCss = fCondBlk;
-      if (stars.ol && !opts.innerStroke && !opts.outerW) {
+      if (stars && stars.ol && !opts.innerStroke && !opts.outerW) {
         const near = [...groundsAt(x, y, w, h), opts.fill || BK], col = wireTone(stars.word, near, sc.ap.p1);
-        if (stars.ol === 'thin') { opts.innerStroke = col; opts.innerStrokeW = 14; }
+        if (stars.ol === 'line') { opts.innerStroke = lum(opts.fill || BK) > 90 ? BK : WH; opts.innerStrokeW = 14; }
         else if (stars.ol === 'solid') { opts.innerStroke = col; opts.innerStrokeW = 46; }
         else { opts.patC1 = col; opts.patC2 = [sc.ap.p1, sc.ap.p2, WH, BK].find(q => apart(q, col) > 200 && apart(q, opts.fill || BK) > 150) || WH; opts.patKind = stars.pat; opts.patSz = 24; opts.outerW = 54; }
       }
@@ -1753,7 +1752,7 @@ function paintPoster(c, sc) {
     const rightExt = m.actualBoundingBoxRight || m.width;
     const glyphW = Math.max(10, rightExt + leftPad);
     const words = txt.split(' '), hot = stars || wire ? oneOf(words, wire || stars) : -1;
-    const k0 = c.getTransform().a, set = wire ? wireSet(wire, groundsAt(x, y, w, h), k0, stemOf(fontCss) * w / glyphW, { ...opts, fill, outerW, innerStroke, patKind }) : null;
+    const k0 = c.getTransform().a, set = wire ? wireSet(wire, groundsAt(x, y, w, h), k0, stemOf(fontCss) * w / glyphW, { ...opts, fill, outerW, innerStroke, patKind, starry, high: h * 0.9 }) : null;
     const padStroke = Math.max(outerW > 0 ? outerW * 0.42 : 0, innerStroke ? innerStrokeW * 0.5 : 0, set ? (set.lw + set.band) / k0 : 0);
     const sx = Math.max(0.2, (w - padStroke * 2) / glyphW);
     const sy = Math.max(0.2, (h - padStroke * 2) / glyphH);
@@ -1809,7 +1808,7 @@ function paintPoster(c, sc) {
       if (pillFor(n) && rows[n].length) {
         const pad = [0.025, 0.02, 0.045][n]; // капсула не заходит на соседние строки
         drawPillWord(rows[n].map(l => l.ch).join('').toUpperCase(), mx, H * (top - (n ? 0 : 0.015) + (n ? pad : 0)), W - mx * 2, H * (high - pad * (n ? 1.4 : 1)), lf['f' + (n + 1)], wireFor(n) ? null : starsFor(n), wireFor(n));
-      } else drawWildLetterRow(c, rows[n], H * top, H * high, mx, starsFor(n), wireFor(n), { oneOf, paintWire, wireSet, groundsAt });
+      } else drawWildLetterRow(c, rows[n], H * top, H * high, mx, starsFor(n), wireFor(n), { starry: wireFor(n) && starsFor(n), oneOf, paintWire, wireSet, groundsAt });
     });
   };
 

@@ -255,7 +255,7 @@ function loadCandies(){
  var total=CANDY_ORDER.length,first=CANDY_ORDER[0];
  CANDY_ORDER.forEach(function(id){
   if(id===first)return; // первая уже здесь: на ней заранее собран шейдер конфет
-  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261224gh31';
+  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261224gh34';
   s.onload=s.onerror=function(){arrived[id]=true;s.remove()};
   document.body.appendChild(s);
  });
@@ -339,7 +339,7 @@ function faceCamera(it,x,y,z,order){
  _u.setFromMatrixColumn(cam.matrixWorld,1);
  it.inner.quaternion.setFromRotationMatrix(_m.lookAt(cam.position,it.slot.position,_u)).multiply(_q.setFromEuler(_e.set(x,y,z,order)));
 }
-// Сначала конфета показывает этикетку, примерно через секунду начинает плавно раскручиваться
+// Компьютер: сначала конфета показывает этикетку, примерно через секунду начинает плавно раскручиваться
 function spinUp(it,shown,dt){
  it.age=shown?it.age+dt:0;
  return smooth(.9,2.6,it.age)*dt;
@@ -400,7 +400,7 @@ function stepCandies(dt){
    }
    var centerFade=Math.max(0,1-absR*.82);
    var mx=mobC.x+mobR.x*rel*0.34;
-   var my=mobC.y+mobR.y*rel*0.34+Math.sin(clock*it.bobF+it.bobPh)*.008-absR*0.035;
+   var my=mobC.y+mobR.y*rel*0.34+Math.sin(clock*it.bobF+it.bobPh)*.013-absR*0.035;
    var mz=mobC.z+mobR.z*rel*0.34-absR*0.18;
    var arc=Math.sin(e*Math.PI)*.05;
    it.slot.position.set(
@@ -410,7 +410,7 @@ function stepCandies(dt){
    );
    var scMob=Math.max(.0001,e*(MOB_SC*centerFade+0.001));
    it.slot.scale.setScalar(scMob);
-   it.spin+=spinUp(it,e>.95&&absR<.2,dt);
+   if(e>.6&&absR<=.5)it.spin+=dt; // без паузы: вылетает этикеткой и сразу медленно вертится
    if(absR>.5){ // ушла с экрана: незаметно возвращается к этикетке, чтобы следующий свайп снова показал её
     it.w*=Math.exp(-dt*9);
     if(it.w<.01){it.spin=0;it.w=1}
@@ -418,9 +418,9 @@ function stepCandies(dt){
    var roll=it.spin*.55%(Math.PI*2),sway=Math.sin(it.spin*.5)*.35;
    if(roll>Math.PI)roll-=Math.PI*2;
    roll*=it.w;sway*=it.w;
-   var lean=Math.abs(it.lean)+Math.sin(it.spin*.62)*.14*it.w;
-   // крутится вокруг своей длинной оси, не закрывая кнопку
-   if(it.upright)faceCamera(it,sway*.6,roll-rel*.6,lean,'ZXY');else faceCamera(it,roll,sway-rel*.6,lean,'ZYX');
+   // невесомость: наклон и покачивание как у плавающего предмета, при вылете конфета доворачивается к зрителю
+   var lean=(it.id==='santa'?.36:.16)+Math.sin(it.spin*.62)*.16*it.w,nod=Math.sin(it.spin*.8)*.24*it.w;
+   if(it.upright)faceCamera(it,nod,roll+sway*.4-rel*1.1,lean,'ZXY');else faceCamera(it,roll,sway-rel*1.1,lean,'ZYX');
   }else{
    // Десктоп: экваториальная орбита над коробкой + вращение вокруг своих осей
    var cy=0.245,rx=0.365,rz=0.265,tilt=0.105;

@@ -673,9 +673,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site .rec-badge{right:calc(72px + env(safe-area-inset-right,0px));top:calc(24px + env(safe-area-inset-top,0px))}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end25">
-<script src="shared/gift-end.js?v=20261224end25"></script>
-<script src="shared/marquee.js?v=20261224end25"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end26">
+<script src="shared/gift-end.js?v=20261224end26"></script>
+<script src="shared/marquee.js?v=20261224end26"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -990,7 +990,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     textInput.value = state.text;
     rebuildAllTextures();
     if (name === 'dissolve') resetDissolveBuffers();
-    if (H > W) { pointer.x = pointer.y = pointer.cx = pointer.cy = 0.5; }
+    if (H > W) { pointer.x = pointer.y = pointer.cx = pointer.cy = 0.5; grab = null; }
   }
 
   effectButtons.forEach(function (btn) {
@@ -1049,11 +1049,21 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     }, 2000);
   }
 
+  // Сфера на телефоне: важно, куда и насколько сдвинулся палец, а не где он на экране
+  var grab = null;
+  function grabAt(e) { grab = { x: e.clientX, y: e.clientY }; }
+  function pullFrom(e) {
+    var dx = e.clientX - (grab ? grab.x : W / 2), dy = e.clientY - (grab ? grab.y : H / 2);
+    var d = Math.hypot(dx, dy), k = d < 1 ? 0 : Math.tanh(d / (W * 0.26)) / d / 2;
+    pointer.x = 0.5 + dx * k; pointer.y = 0.5 + dy * k;
+  }
+
   function updatePointerFromEvent(e) {
     var nx = Math.min(1, Math.max(0, e.clientX / (W || 1)));
     var ny = Math.min(1, Math.max(0, e.clientY / (H || 1)));
     pointer.x = nx;
     pointer.y = ny;
+    if (state.effect === 'sphere' && H > W) pullFrom(e);
     pointer.active = true;
     pointer.lastMove = performance.now();
     if (!state.hasMoved) state.hasMoved = true;
@@ -1068,6 +1078,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   window.addEventListener('pointerdown', function (e) {
     if (e.target.closest('#dockWrap')) return;
     pointer.down = true;
+    grabAt(e);
     updatePointerFromEvent(e);
   }, { passive: true });
 
@@ -1086,6 +1097,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     if (state.menuOpen) setMenuOpen(false);
     if (state.openPane) setPane(null);
     pointer.down = true;
+    if (e.type === 'touchstart') grabAt(t);
     updatePointerFromEvent(t);
   }
   function bindStage() {
@@ -1155,6 +1167,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     }
     return gap;
   }
+  var box = null; // половины ширины и высоты надписи и её центр, доли экрана (телефон)
   var zone = null; // где на телефоне стоят буквы: по ним кадрируется видео
   function drawTightMultiLine(ctx, cw, ch, lines, maxWRatio, maxHRatio, weight, family) {
     var T = 240, phone = H > W;
@@ -1186,6 +1199,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     // s: масштаб в пикселях экрана; холст может быть сжат по одной из сторон, поэтому kx и ky отдельно
     var s = Math.min(availW / kx / maxW, (bottom - top) / ky / (block + (phone ? up + down : 0)));
     var y = (top + bottom) / 2 + ((phone ? up - down : 0) - block) / 2 * s * ky + cap * s * ky;
+    box = phone ? { x: maxW * s * kx / cw, y: (block + up + down) * s * ky / ch, c: 1 - (top + bottom) / 2 / ch } : null;
     rows.forEach(function (r, n) {
       ctx.save();
       ctx.translate((cw - r.w * s * kx) / 2, y + n * (cap + gap) * s * ky);
@@ -1242,6 +1256,22 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       for (y = 0; y < h; y++) {
         var r1 = y1[y] * w, r2 = y2[y] * w;
         for (x = 0; x < w; x++) { v = ink[r1 + x1[x]] + ink[r2 + x2[x]]; put(v > 255 ? 255 : v); }
+      }
+    } else if (state.effect === 'sphere' && box) {
+      var cl = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+      var bend = function (v, k) { return v < 0 ? 1 / (1 - v * 1.2) : 1 + v / (1 + v / k); };
+      var as = w / h, m1 = (pointer.cx - 0.5) * 2, m2 = (0.5 - pointer.cy) * 2, L = Math.min(1, Math.hypot(m1, m2));
+      var zx = box.x, zy = box.y * (1 + L * cl(0.62 / box.y - 1, 0, 2.4) * 0.8), am = 0.024 + L * 0.038, top1 = cl(1.1 / zy - 1, 0.3, 2), th = cl(zy / (zx * as) * 1.7, 0.3, 1);
+      for (y = 0; y < h; y++) {
+        var q2 = (1 - (y + 0.5) / h - box.c - m2 * 0.13) * 2 / zy, t2 = q2 * 0.9 / Math.sqrt(1 + q2 * q2 * 0.81 * 0.32), h2 = t2 + m2 * 0.4;
+        var c1 = bend(m2 * 1.6 * th * (h2 * h2 * 0.95 - 0.36), 1.2), w1 = Math.sin(t2 * 3.2 - elapsed * 2.6 + m1 * 3) * am / as * Math.min(1, box.y * 2.4) / zx;
+        for (x = 0; x < w; x++) {
+          var q1 = ((x + 0.5) / w - 0.5 - m1 * 0.07) * 2 / zx, t1 = q1 * 1.2 / Math.sqrt(1 + q1 * q1 * 1.44 * 0.32), h1 = t1 + m1 * 0.4;
+          var sk = cl(1 - m2 * 0.11 * th * (t1 * t1 + t2 * t2), 0.6, 1.4);
+          var a1 = q1 / c1 * sk + w1, a2 = q2 * sk / bend(m1 * 1.6 * (h1 * h1 - 0.42), top1) + Math.cos(t1 * 2.6 + elapsed * 2.2 + m2 * 3) * am * 0.85 / zy;
+          var U = Math.floor((a1 * box.x * 0.5 + 0.5) * w), V = Math.floor((1 - (a2 * box.y * 0.5 + box.c)) * h);
+          put(U < 0 || V < 0 || U >= w || V >= h ? 0 : ink[V * w + U]);
+        }
       }
     } else if (state.effect === 'sphere') {
       var asp = w / h, qx = (pointer.cx - 0.5) * 2, qy = (0.5 - pointer.cy) * 2, amp = 0.024 + Math.hypot(qx, qy) * 0.038;
@@ -1456,6 +1486,28 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     'uniform vec3 uBg;',
     'uniform vec3 uFg;',
     'uniform float uTime;',
+    'uniform vec3 uBox;', // телефон: ширина, высота и центр надписи; компьютер: нули
+    '',
+    'float bend(float v, float k) { return v < 0.0 ? 1.0 / (1.0 - v * 1.2) : 1.0 + v / (1.0 + v / k); }', // плавный предел, без изломов
+    'vec2 phoneWarp(vec2 m, float aspect) {',
+    '  float L = min(1.0, length(m));',
+    '  float grow = 1.0 + L * clamp(0.62 / uBox.y - 1.0, 0.0, 2.4) * 0.8;', // надпись вытягивается вслед за пальцем
+    '  vec2 size = vec2(uBox.x, uBox.y * grow);',
+    '  vec2 q = (vUv - vec2(0.5, uBox.z) - m * vec2(0.07, 0.13)) * 2.0 / size;', // надпись от -1 до 1
+    '  vec2 t = q * vec2(1.2, 0.9);',
+    '  t /= sqrt(1.0 + t * t * 0.32);', // за краями надписи искажение плавно перестаёт расти
+    '  float thin = clamp(size.y / (size.x * aspect) * 1.7, 0.3, 1.0);', // тонкое слово гнётся слабее, зато сильнее растёт
+    '',
+    '  vec2 h = t + m * 0.4;', // сильнее тянется тот край, куда ведёт палец
+    '  float amp = 0.024 + L * 0.038;',
+    '  float wx = sin(t.y * 3.2 - uTime * 2.6 + m.x * 3.0) * amp / aspect * min(1.0, uBox.y * 2.4);',
+    '  float wy = cos(t.x * 2.6 + uTime * 2.2 + m.y * 3.0) * amp * 0.85;',
+    '  q.x /= bend(m.y * 1.6 * thin * (h.y * h.y * 0.95 - 0.36), 1.2);',
+    '  q *= clamp(1.0 - m.y * 0.11 * thin * dot(t, t), 0.6, 1.4);',
+    '  q.y /= bend(m.x * 1.6 * (h.x * h.x - 0.42), clamp(1.1 / size.y - 1.0, 0.3, 2.0));',
+    '  q += vec2(wx, wy) / size;',
+    '  return q * uBox.xy * 0.5 + vec2(0.5, uBox.z);',
+    '}',
     '',
     'void main() {',
     '  vec2 p = vUv * 2.0 - 1.0;',
@@ -1485,6 +1537,8 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     '  vec2 uv;',
     '  uv.x = sp.x / (2.0 * aspect) + 0.5 - m.x * 0.16;',
     '  uv.y = sp.y * 0.5 + 0.5 - m.y * 0.16;',
+    '',
+    '  if (uBox.x > 0.0) uv = phoneWarp(m, aspect);',
     '',
     '  // Strict bounds check -> pure background outside text sheet',
     '  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {',
@@ -1983,7 +2037,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     pointer.px = pointer.cx;
     pointer.py = pointer.cy;
     if (state.effect === 'sphere') {
-      var spSmooth = 1 - Math.exp(-8.5 * dt);
+      var spSmooth = 1 - Math.exp(-(H > W ? 11 : 8.5) * dt);
       pointer.cx += (pointer.x - pointer.cx) * spSmooth;
       pointer.cy += (pointer.y - pointer.cy) * spSmooth;
     } else if (state.effect === 'dissolve') {
@@ -2048,6 +2102,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       gl.uniform1i(gl.getUniformLocation(progSphere, 'uTex'), 0);
       gl.uniform2f(gl.getUniformLocation(progSphere, 'uRes'), stage.width, stage.height);
       gl.uniform2f(gl.getUniformLocation(progSphere, 'uMouse'), mx, my);
+      gl.uniform3f(gl.getUniformLocation(progSphere, 'uBox'), box ? box.x : 0, box ? box.y : 0, box ? box.c : 0);
       gl.uniform3f(gl.getUniformLocation(progSphere, 'uBg'), state.bgRGB[0], state.bgRGB[1], state.bgRGB[2]);
       gl.uniform3f(gl.getUniformLocation(progSphere, 'uFg'), state.fgRGB[0], state.fgRGB[1], state.fgRGB[2]);
       gl.uniform1f(gl.getUniformLocation(progSphere, 'uTime'), elapsed);
@@ -2107,6 +2162,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="shared/panel.js?v=20261224end25"></script>
+<script src="shared/panel.js?v=20261224end26"></script>
 </body>
 </html>

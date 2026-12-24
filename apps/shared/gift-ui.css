@@ -167,6 +167,8 @@ html{touch-action:manipulation}
 /* Тянучка на телефоне: меню по содержимому, главная кнопка как у Пчёлки */
 @media (max-width:680px),(orientation:portrait) and (max-width:900px){
  [data-game=tyanuchka] #dockWrap{align-items:center!important}
- [data-game=tyanuchka] #dock{width:max-content!important}
+ /* ширина задана числом: Safari считает max-content по сжатым кнопкам, и они слипаются */
+ [data-game=tyanuchka] #dock{width:calc(100vw - 2*var(--g-pad) - 80px)!important}
+ [data-game=tyanuchka] #dock .dbtn{flex:0 0 38px}
  [data-game=tyanuchka] #dock #save{flex:0 0 calc(100vw - 2*var(--g-pad) - 222px)}
 }

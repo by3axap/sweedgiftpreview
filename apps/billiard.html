@@ -136,7 +136,7 @@
     font-size: clamp(10px, 0.9vw, 12.5px);
     line-height: 1.38;
     letter-spacing: 0.02em;
-    max-width: 280px;
+    max-width: 340px;
     color: var(--rules-fg);
     text-align: center;
     text-transform: uppercase;
@@ -157,7 +157,7 @@
     position: relative;
     width: var(--fw);
     height: var(--gh);
-    border-radius: 18px;
+    border-radius: calc(var(--fw) * 30.5 / 595); /* скругление стола совпадает с угловой лузой */
     overflow: hidden;
     flex-shrink: 0;
     background: #FF98D6;
@@ -211,9 +211,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site #rs{display:none!important}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end21">
-<script src="shared/gift-end.js?v=20261224end21"></script>
-<script src="shared/marquee.js?v=20261224end21"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end22">
+<script src="shared/gift-end.js?v=20261224end22"></script>
+<script src="shared/marquee.js?v=20261224end22"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -246,7 +246,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   <p class="rules-text">
     НАВЕДИ КИЙ, ЗАЖМИ И ПОТЯНИ НАЗАД.<br>
     ОТПУСТИ, ЧТОБЫ СДЕЛАТЬ УДАР.<br>
-    ЗАБИВАЙ ШАРЫ В ЛУЗЫ — ВСЁ ПРОСТО.
+    КАК ТОЛЬКО ЗАБЬЕШЬ ЧЕРНЫЙ ШАР, ИГРА ОКОНЧЕНА!
   </p>
 </div>
 
@@ -1086,6 +1086,8 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       ctx.beginPath();
       ctx.arc(p[0], p[1], PR, 0, Math.PI * 2);
       ctx.fill();
+      // угол за лузой тоже чёрный: край карточки срезает его по той же дуге, розовый не выглядывает
+      if (p[1] < H / 4 || p[1] > H * 0.75) ctx.fillRect(p[0] < W / 2 ? 0 : p[0], p[1] < H / 2 ? 0 : p[1], PR, PR);
     }
 
     for (const b of balls) drawBall(b);

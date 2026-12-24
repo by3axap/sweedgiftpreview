@@ -170,7 +170,7 @@ function openGame(id){
   f.classList.add('ready');f.contentWindow.postMessage('gift:go','*');
   if(app.classList.contains('on')){f.focus();try{f.contentWindow.focus()}catch(e){}}
  })()};
- f.src=c.dataset.app+'?v=20261224end21';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
+ f.src=c.dataset.app+'?v=20261224end22';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
  app.setAttribute('aria-label',c.dataset.title);app.setAttribute('aria-hidden','false');
  hideTip(true);body.classList.add('modal-open');
  app.offsetWidth;app.classList.add('on');

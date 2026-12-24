@@ -673,9 +673,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site .rec-badge{right:calc(72px + env(safe-area-inset-right,0px));top:calc(24px + env(safe-area-inset-top,0px))}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end21">
-<script src="shared/gift-end.js?v=20261224end21"></script>
-<script src="shared/marquee.js?v=20261224end21"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end22">
+<script src="shared/gift-end.js?v=20261224end22"></script>
+<script src="shared/marquee.js?v=20261224end22"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -725,7 +725,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         autocomplete="off"
         spellcheck="false"
         aria-label="Текст"
-      >ПОТЯНИ&#10;МЕНЯ</textarea>
+      >НАПИШИ ЛЮБУЮ ФРАЗУ&#10;И ИГРАЙ СО ШРИФТОМ</textarea>
     </div>
 
     <!-- Colors pane -->
@@ -736,7 +736,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       </div>
       <div class="dots">
         <label><input id="bgPicker" type="color" value="#ffffff">Фон</label>
-        <label><input id="fgPicker" type="color" value="#ff1c12">Текст</label>
+        <label><input id="fgPicker" type="color" value="#000000">Текст</label>
       </div>
       <div class="pairs">
         <button class="pair" type="button" data-preset="#ffffff|#000000" title="Белый на чёрном" aria-label="Белый на чёрном" style="background:linear-gradient(90deg,#000000 50%,#ffffff 50%)"></button>
@@ -771,7 +771,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
     <!-- Colors button -->
     <button class="dbtn" id="btnColors" type="button" title="Цвета" aria-label="Цвета">
-      <span class="one-swatch" id="fgMini" style="background:#ff1c12"></span>
+      <span class="one-swatch" id="fgMini" style="background:#000000"></span>
     </button>
 
     <div class="dsep"></div>
@@ -822,13 +822,19 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   // ~7% of actual glyph height between bottom of line N and top of line N+1
   var TIGHT_GAP_RATIO = 0.075;
 
+  // Стартовая надпись: на компьютере две строки, на узком экране четыре, чтобы буквы были крупными
+  var HELLO = window.innerHeight > window.innerWidth ? ['НАПИШИ', 'ЛЮБУЮ ФРАЗУ', 'И ИГРАЙ', 'СО ШРИФТОМ'] : ['НАПИШИ ЛЮБУЮ ФРАЗУ', 'И ИГРАЙ СО ШРИФТОМ'];
+  textInput.value = HELLO.join('\n');
+  // У каждого алгоритма свои цвета: буквы и фон. Поменяли в меню: запоминаются только для него
+  var COLORS = { stretch: ['#000000', '#ffffff'], sphere: ['#fcadf6', '#ff0000'], dissolve: ['#eaffaa', '#fb68d3'] };
+
   var state = {
     effect: 'stretch',
-    text: textInput.value || 'ПОТЯНИ\nМЕНЯ',
+    text: textInput.value,
     bgHex: '#ffffff',
-    fgHex: '#ff1c12',
+    fgHex: '#000000',
     bgRGB: [1, 1, 1],
-    fgRGB: [1, 0.11, 0.07],
+    fgRGB: [0, 0, 0],
     sphereAutoRedApplied: false,
     userChangedFg: false,
     menuOpen: false,
@@ -862,6 +868,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   }
 
   function applyColors() {
+    COLORS[state.effect] = [state.fgHex, state.bgHex];
     state.bgRGB = hexToRgbNorm(state.bgHex);
     state.fgRGB = hexToRgbNorm(state.fgHex);
     bgPicker.value = state.bgHex;
@@ -973,7 +980,9 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     effectTriggerIcon.className = 'fx-' + name;
     setMenuOpen(false);
 
-    // Keep consistent user-selected colors (default: red on white)
+    state.fgHex = COLORS[name][0];
+    state.bgHex = COLORS[name][1];
+    applyColors();
 
     if (textHint) {
       textHint.textContent = 'Можно вводить сколько угодно строк: Enter или Shift+Enter переносит на строку ниже.';
@@ -981,6 +990,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     textInput.value = state.text;
     rebuildAllTextures();
     if (name === 'dissolve') resetDissolveBuffers();
+    if (H > W) { pointer.x = pointer.y = pointer.cx = pointer.cy = 0.5; }
   }
 
   effectButtons.forEach(function (btn) {
@@ -993,7 +1003,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   function getLines() {
     var raw = String(state.text || '').replace(/\r/g, '');
     var parts = raw.split('\n').map(function (l) { return l.trim(); });
-    if (parts.length === 1 && parts[0] === '') return ['ПОТЯНИ', 'МЕНЯ'];
+    if (parts.length === 1 && parts[0] === '') return HELLO;
     if (parts.length === 1) {
       var words = parts[0].split(/\s+/).filter(Boolean);
       if (words.length >= 2) {
@@ -1003,7 +1013,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       return [words[0].toUpperCase()];
     }
     var nonEmpty = parts.filter(Boolean);
-    return nonEmpty.length ? nonEmpty.map(function (l) { return l.toUpperCase(); }) : ['ПОТЯНИ', 'МЕНЯ'];
+    return nonEmpty.length ? nonEmpty.map(function (l) { return l.toUpperCase(); }) : HELLO;
   }
 
   // Pointer state
@@ -1051,6 +1061,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   }
 
   window.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch' && e.target.closest && e.target.closest('#dockWrap')) return;
     updatePointerFromEvent(e);
   }, { passive: true });
 
@@ -1214,7 +1225,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       var lim = function (v) { return Math.max(-1, Math.min(1, v * 0.8)); };
       for (gy = 0, i = 0; gy < S.gh; gy++) for (gx = 0; gx < gw; gx++, i++) {
         var br = active ? Math.exp(-((gx - cx) * (gx - cx) + (gy - cy) * (gy - cy)) / (R * R)) : 0;
-        S.e[i] = Math.max(S.e[i] * 0.942, br);
+        S.e[i] = Math.max(S.e[i] * 0.974, br);
         S.vx[i] = S.vx[i] * (1 - br * 0.5) + lim(pointer.vx) * br * 0.5;
         S.vy[i] = S.vy[i] * (1 - br * 0.5) + lim(pointer.vy) * br * 0.5;
       }
@@ -1225,7 +1236,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
           var e = S.e[c] * e0 + S.e[c + 1] * ex + S.e[c + gw] * ey + S.e[c + gw + 1] * eb;
           if (e < 0.06) { put(ink[y * w + x]); continue; }
           var n1 = S.noise[((y / 5 | 0) * 67 + (x / 5 | 0)) & 4095], n2 = S.noise[((y / 11 | 0) * 71 + (x / 11 | 0) + 999) & 4095];
-          var far = e * (18 + 70 * n2), jx = S.vx[c] * far + (n1 - 0.5) * e * 16, jy = S.vy[c] * far + (n2 - 0.5) * e * 16;
+          var far = e * (26 + 110 * n2), jx = S.vx[c] * far + (n1 - 0.5) * e * 16, jy = S.vy[c] * far + (n2 - 0.5) * e * 16;
           var ax = Math.round(x - jx), ay = Math.round(y - jy);
           v = ax < 0 || ay < 0 || ax >= w || ay >= h ? 0 : ink[ay * w + ax];
           put(n1 * 0.6 + n2 * 0.4 < e * 0.62 ? 0 : v);
@@ -1502,20 +1513,26 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     '  float brush = exp(-(dist * dist) / radVar) * uActive;',
     '',
     '  vec4 prev = texture2D(uPrev, vUv);',
-    '  float energy = max(prev.g * 0.942, brush * (0.76 + min(speed * 1.5, 0.80)));',
-    '  vec2 pVel = prev.ba * 2.0 - 1.0;',
+    '  // Чернила, их сила и скорость летят вместе: пятно уходит дальше самой кисти и плавно тормозит',
+    '  vec2 v0 = prev.ba * 2.0 - 1.0;',
+    '  v0 *= smoothstep(0.012, 0.05, length(v0));',
+    '  vec4 moved = texture2D(uPrev, vUv - v0 * uTexel * (3.0 + prev.g * 9.0));',
+    '  float press = exp(-pow(dist * dist / radVar, 0.72)) * uActive;', // мягкий край: растушёвка
+    '  float energy = max(max(prev.g * 0.974, moved.g * 0.984) - 0.0012, press * (0.80 + min(speed * 1.8, 0.90)));',
+    '  vec2 pVel = moved.ba * 2.0 - 1.0;',
+    '  pVel *= smoothstep(0.012, 0.05, length(pVel));',
     '  vec2 flow = curl(vUv * 5.2 + vec2(uTime * 0.28, -uTime * 0.22));',
     '  // Strong cursor pull so particles physically stretch & trail behind the cursor',
-    '  vec2 cursorPush = clamp(uVel * 2.6, vec2(-1.0), vec2(1.0)) * brush * 0.75;',
-    '  vec2 newVel = clamp(pVel * 0.86 + flow * energy * 0.22 + cursorPush * 0.85, -1.0, 1.0);',
+    '  vec2 cursorPush = clamp(uVel * 3.4, vec2(-1.0), vec2(1.0)) * press * 0.8;',
+    '  vec2 newVel = clamp(pVel * 0.955 + flow * energy * 0.10 + cursorPush * 0.5, -1.0, 1.0);',
     '',
     '  // Advect ink further along the drag vector',
-    '  vec2 advUv = vUv - newVel * uTexel * (4.2 + energy * 24.0);',
+    '  vec2 advUv = vUv - newVel * uTexel * (3.0 + energy * 11.0);',
     '  float advInk = texture2D(uPrev, advUv).r;',
     '  float baseInk = texture2D(uMask, vUv).r;',
     '',
-    '  // Fast snap-back recovery to sharp letters after cursor leaves',
-    '  float recover = mix(0.26, 0.055, smoothstep(0.05, 0.75, energy));',
+    '  // Slow recovery to sharp letters after cursor leaves',
+    '  float recover = mix(0.10, 0.010, smoothstep(0.04, 0.42, energy));',
     '  float ink = mix(advInk, baseInk, recover);',
     '  // Keep displaced ink vibrant so trailing shards stay crisp',
     '  ink = clamp(ink + (flow.x * 0.08 + 0.015) * energy * advInk, 0.0, 1.0);',
@@ -1623,7 +1640,91 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   var quadBuf, progDoubleLogo, progSphere, progDissolveSim, progDissolveRender;
   var texSphere, texDissolveMask;
   var dissolveFBO = [], dissolveIdx = 0;
-  var simW = 512, simH = 512;
+  var simW = 512, simH = 512, simClock = 0;
+
+  // ---------- капли чернил в «Распаде» ----------
+  // Кисть срывает с букв капли: они летят по движению курсора, плавно тормозят и тают вдалеке от букв.
+  var drops = [], inkMap = null, progDrops = null, dropBuf = null, DROPS_MAX = 1500;
+  var VS_DROPS = [
+    'attribute vec4 aDrop;', // x, y, размер в пикселях, форма
+    'varying float vSeed;',
+    'varying float vSize;',
+    'void main() { vSeed = aDrop.w; vSize = aDrop.z; gl_PointSize = aDrop.z + 2.0; gl_Position = vec4(aDrop.x * 2.0 - 1.0, 1.0 - aDrop.y * 2.0, 0.0, 1.0); }'
+  ].join('\n');
+  var FS_DROPS = [
+    'precision mediump float;',
+    'varying float vSeed;',
+    'varying float vSize;',
+    'uniform vec3 uFg;',
+    'void main() {',
+    '  vec2 p = (gl_PointCoord - 0.5) * (vSize + 2.0);',
+    '  float a = atan(p.y, p.x);',
+    '  float r = vSize * 0.5 * (0.80 + 0.12 * sin(a * 2.0 + vSeed * 6.28) + 0.08 * sin(a * 3.0 + vSeed * 17.0));',
+    '  gl_FragColor = vec4(uFg, clamp(r - length(p) + 0.5, 0.0, 1.0));',
+    '}'
+  ].join('\n');
+  // где на экране чернила: маленькая копия надписи, чтобы капли летели только с букв
+  function inkAt(x, y) {
+    if (!inkMap) {
+      var w = 320, h = Math.max(2, Math.round(320 * H / W)), c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      var g = c.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      if (fallback2d) { g.fillStyle = '#fff'; drawTightMultiLine(g, w, h, getLines(), 0.86, 0.72, '700', '"Helvetica Neue", Helvetica, Arial, sans-serif'); }
+      else g.drawImage(textMaskCanvas, 0, 0, w, h);
+      inkMap = { w: w, h: h, d: g.getImageData(0, 0, w, h).data };
+    }
+    var ix = Math.floor(x * inkMap.w), iy = Math.floor(y * inkMap.h);
+    return ix < 0 || iy < 0 || ix >= inkMap.w || iy >= inkMap.h ? 0 : inkMap.d[(iy * inkMap.w + ix) * 4];
+  }
+  function stepDrops(dt, active) {
+    var m = Math.min(W, H), i, d;
+    var vx = pointer.vx * W, vy = pointer.vy * H, sp = Math.hypot(vx, vy); // пиксели в секунду
+    if (active && sp > m * 0.05) {
+      var R = m * 0.085, n = Math.min(26, 4 + sp / m * 9) * dt * 60, k = Math.min(1, m * 1.5 / sp);
+      for (i = 0; i < n && drops.length < DROPS_MAX; i++) {
+        var a = Math.random() * 6.2832, q = Math.sqrt(-Math.log(1 - Math.random() * 0.92)) * R, t = Math.random();
+        var x = pointer.px * W + (pointer.cx - pointer.px) * W * t + Math.cos(a) * q, y = pointer.py * H + (pointer.cy - pointer.py) * H * t + Math.sin(a) * q;
+        if (inkAt(x / W, y / H) < 128) continue;
+        var f = 0.35 + Math.random() * 0.9, s = Math.random();
+        drops.push({ x: x, y: y, vx: vx * k * f + Math.cos(a) * m * (0.05 + 0.22 * Math.random()), vy: vy * k * f + Math.sin(a) * m * (0.05 + 0.22 * Math.random()),
+          r: m * (0.0022 + 0.0125 * s * s * s), t: 0, life: 1.5 + Math.random() * 1.9, s: Math.random() });
+      }
+    }
+    var drag = Math.exp(-1.9 * dt);
+    for (i = drops.length - 1; i >= 0; i--) {
+      d = drops[i]; d.t += dt;
+      if (d.t >= d.life) { drops[i] = drops[drops.length - 1]; drops.pop(); continue; }
+      d.vx = d.vx * drag + Math.sin(d.y * 0.012 + d.s * 9 + d.t * 1.3) * m * 0.10 * dt;
+      d.vy = d.vy * drag + Math.cos(d.x * 0.012 + d.s * 7 + d.t * 1.1) * m * 0.10 * dt;
+      d.x += d.vx * dt; d.y += d.vy * dt;
+    }
+  }
+  function dropSize(d) { var u = d.t / d.life; return d.r * 2 * Math.min(1, d.t * 14) * (1 - u * u * u); }
+  function drawDropsGL() {
+    if (!drops.length || !progDrops) return;
+    var a = new Float32Array(drops.length * 4), k = stage.width / W;
+    drops.forEach(function (d, i) { a[i * 4] = d.x / W; a[i * 4 + 1] = d.y / H; a[i * 4 + 2] = dropSize(d) * k; a[i * 4 + 3] = d.s; });
+    gl.useProgram(progDrops);
+    gl.bindBuffer(gl.ARRAY_BUFFER, dropBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW);
+    var loc = gl.getAttribLocation(progDrops, 'aDrop');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0);
+    gl.uniform3f(gl.getUniformLocation(progDrops, 'uFg'), state.fgRGB[0], state.fgRGB[1], state.fgRGB[2]);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.drawArrays(gl.POINTS, 0, drops.length);
+    gl.disable(gl.BLEND);
+    if (loc !== 0) gl.disableVertexAttribArray(loc);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  }
+  function drawDrops2D() {
+    var k = stage.width / W;
+    ctx2dFallback.fillStyle = state.fgHex;
+    ctx2dFallback.beginPath();
+    drops.forEach(function (d) { var r = dropSize(d) / 2 * k; if (r > 0.2) { ctx2dFallback.moveTo(d.x * k + r, d.y * k); ctx2dFallback.arc(d.x * k, d.y * k, r, 0, 6.2832); } });
+    ctx2dFallback.fill();
+  }
 
   function initGL() {
     if (fallback2d) return;
@@ -1635,6 +1736,8 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     progSphere = createProgram(VS_QUAD, FS_SPHERE);
     progDissolveSim = createProgram(VS_QUAD, FS_DISSOLVE_SIM);
     progDissolveRender = createProgram(VS_QUAD, FS_DISSOLVE_RENDER);
+    progDrops = createProgram(VS_DROPS, FS_DROPS);
+    dropBuf = gl.createBuffer();
 
     texSphere = createTexture(null, null, gl.LINEAR, gl.CLAMP_TO_EDGE);
     texDissolveMask = createTexture(null, null, gl.LINEAR, gl.CLAMP_TO_EDGE);
@@ -1653,6 +1756,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
   function resetDissolveBuffers() {
     soft = null;
+    drops.length = 0; inkMap = null; simClock = 0;
     if (fallback2d || !dissolveFBO.length) return;
     clearFBO(dissolveFBO[0], 0.0, 0.0, 0.5, 0.5);
     clearFBO(dissolveFBO[1], 0.0, 0.0, 0.5, 0.5);
@@ -1665,7 +1769,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   }
 
   function rebuildAllTextures() {
-    soft = null;
+    soft = null; inkMap = null;
     if (fallback2d) return;
     buildSphereTexture();
     uploadCanvasTexture(texSphere, sphereCanvas, true);
@@ -1869,6 +1973,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
     if (fallback2d) {
       renderFallback2D(elapsed, recentlyMoved);
+      if (state.effect === 'dissolve') { stepDrops(dt, recentlyMoved && state.hasMoved); drawDrops2D(); }
       if (recorder && isRecording) recorder.frame();
       requestAnimationFrame(frame);
       return;
@@ -1912,6 +2017,10 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
     } else if (state.effect === 'dissolve') {
+      var active = recentlyMoved && state.hasMoved;
+      simClock = Math.min(3 / 60, simClock + dt);
+      while (simClock >= 1 / 60 - 1e-4) {
+      simClock -= 1 / 60;
       var dRead = dissolveFBO[dissolveIdx];
       var dWrite = dissolveFBO[1 - dissolveIdx];
       gl.useProgram(progDissolveSim);
@@ -1928,12 +2037,14 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       gl.uniform1f(gl.getUniformLocation(progDissolveSim, 'uTime'), elapsed);
       gl.uniform1f(gl.getUniformLocation(progDissolveSim, 'uAspect'), aspect);
       var brushScale = 1.25 * Math.min(1.1, Math.max(0.38, Math.min(W, H) / 900));
-      gl.uniform1f(gl.getUniformLocation(progDissolveSim, 'uActive'), recentlyMoved ? 1.0 : 0.0);
+      gl.uniform1f(gl.getUniformLocation(progDissolveSim, 'uActive'), active ? 1.0 : 0.0);
       gl.uniform1f(gl.getUniformLocation(progDissolveSim, 'uBrushScale'), brushScale);
       gl.bindFramebuffer(gl.FRAMEBUFFER, dWrite.fbo);
       gl.viewport(0, 0, simW, simH);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       dissolveIdx = 1 - dissolveIdx;
+      }
+      stepDrops(dt, active);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, stage.width, stage.height);
@@ -1950,6 +2061,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       gl.uniform3f(gl.getUniformLocation(progDissolveRender, 'uFg'), state.fgRGB[0], state.fgRGB[1], state.fgRGB[2]);
       gl.uniform1f(gl.getUniformLocation(progDissolveRender, 'uTime'), elapsed);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+      drawDropsGL();
     }
 
     if (recorder && isRecording) recorder.frame(); // тот же кадр, пока буфер WebGL не очищен
@@ -1958,6 +2070,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="shared/panel.js?v=20261224end21"></script>
+<script src="shared/panel.js?v=20261224end22"></script>
 </body>
 </html>

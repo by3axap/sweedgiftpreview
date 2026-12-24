@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>SNAAAAKE</title>
+<title>ЗМЕЕЕЙКА</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{
@@ -38,7 +38,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;border:none
 .joy-base b{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:#000;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
 .joy.on b{transition:none}
 
-/* Intro rules overlay + persistent bottom SNAAAAKE logo */
+/* Intro rules overlay + persistent bottom ЗМЕЕЕЙКА logo */
 .intro{position:fixed;inset:0;background:transparent;z-index:20;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;padding:var(--st) 0 clamp(90px,20vh,220px);opacity:1;transition:opacity .6s cubic-bezier(.22,1,.36,1);cursor:pointer;user-select:none}
 .intro.fade{opacity:0;pointer-events:none}
 .intro-center{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px;opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s cubic-bezier(.22,1,.36,1)}
@@ -198,11 +198,18 @@ canvas#poster{
 
 @media (max-width:768px),(pointer:coarse){:root{--logo:clamp(34px,17.2vw,150px)}}
 @media (pointer:coarse) and (orientation:landscape){:root{--logo:min(17.2vw,32vh)}}
-/* SNAAAAKE с анимацией ровно посередине страницы, правила под ней */
-.intro-logo{top:0;bottom:0;align-items:center;padding:0 1vw;font-size:var(--logo)}
-.intro{bottom:0;padding:0;justify-content:flex-start}
-.intro-center{margin-top:calc(50vh + var(--logo)*.5);margin-top:calc(50dvh + var(--logo)*.5)}
-@media (orientation:portrait){.intro-center{margin-top:calc(50vh + var(--logo)*.72);margin-top:calc(50dvh + var(--logo)*.72)}}
+/* ЗМЕЕЕЙКА на всю ширину: слева и справа те же отступы, что у очков и крестика. Компьютер: внизу, телефон: посередине. Размер считает fitLogo() */
+:root{--edge:16px}
+.intro-logo{top:0;bottom:auto;align-items:flex-start;justify-content:flex-start;overflow:visible;padding:0;line-height:1;letter-spacing:-.035em}
+/* инструкция: на компьютере по центру, на телефоне сверху, вровень с крестиком */
+.intro{bottom:0;padding:0;justify-content:center}
+.intro-center{margin:0;padding:0 24px}
+@media (max-width:768px),(pointer:coarse){
+ .intro{justify-content:flex-start}
+ .intro-center{height:44px;margin-top:calc(var(--st) + 16px);padding:0 70px}
+ .intro-rules{max-width:none;font-size:min(11px,2.72vw);line-height:1.25;white-space:nowrap}
+}
+@media (max-width:680px),(max-aspect-ratio:1/1) and (max-width:900px){:root{--edge:10px}.intro-center{margin-top:max(10px,var(--st));padding:0 58px}}
 /* очки в левом верхнем углу, под ними прошлый рекорд */
 .score-hud{top:calc(var(--st) + 16px);left:calc(env(safe-area-inset-left,0px) + 16px);transform:none;text-align:left;line-height:1}
 .score-hud span{display:block;margin-top:-.12em}
@@ -212,9 +219,9 @@ canvas#poster{
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end21">
-<script src="shared/gift-end.js?v=20261224end21"></script>
-<script src="shared/marquee.js?v=20261224end21"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end22">
+<script src="shared/gift-end.js?v=20261224end22"></script>
+<script src="shared/marquee.js?v=20261224end22"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -247,11 +254,11 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
 <div class="intro" id="intro" aria-label="Заставка игры">
   <div class="intro-center" id="introCenter">
-    <p class="intro-rules"><span class="rules-desk">Управляй змейкой стрелками или свайпом.<br>Собирай награды и эмодзи — края поля проходимы.<br>Пробел — пауза. В конце получишь постер 2027.<br><br>Нажми пробел, чтобы начать</span><span class="rules-phone">Управляй змейкой джойстиком или свайпом.<br>Собирай награды и эмодзи — края поля проходимы.<br>В конце получишь постер 2027.<br><br>Нажми на экран, чтобы начать</span></p>
+    <p class="intro-rules"><span class="rules-desk">Управляй змейкой и собирай бонусы.<br>Нажми пробел, чтобы начать</span><span class="rules-phone">Управляй змейкой и собирай бонусы.<br>Нажми на экран, чтобы начать</span></p>
   </div>
 </div>
-<div class="intro-logo on-intro" id="introLogo" aria-label="SNAAAAKE">
-  <span class="ch ch-k">S</span><span class="ch ch-k">N</span><span class="ch ch-pink">A</span><span class="ch ch-red">A</span><span class="ch ch-purple">A</span><span class="ch ch-blue">A</span><span class="ch ch-k">K</span><span class="ch ch-k">E</span>
+<div class="intro-logo on-intro" id="introLogo" aria-label="ЗМЕЕЕЙКА">
+  <span class="ch ch-k">З</span><span class="ch ch-k">М</span><span class="ch ch-pink">Е</span><span class="ch ch-red">Е</span><span class="ch ch-purple">Е</span><span class="ch ch-blue">Й</span><span class="ch ch-k">К</span><span class="ch ch-k">А</span>
 </div>
 
 <script>
@@ -678,10 +685,26 @@ function finishIntro(){
   start();
   focusGame();
 }
+// Надпись ровно от края до края: меряем сами буквы, без их внутренних полей
+function fitLogo(){
+  const el=document.getElementById('introLogo'),cs=getComputedStyle(el),g=document.createElement('canvas').getContext('2d'),T=200,LS=-.035;
+  g.font=cs.fontWeight+' '+T+'px '+cs.fontFamily;
+  const word=[...'ЗМЕЕЕЙКА'],ms=word.map(c=>g.measureText(c)),a=ms[0],z=ms[ms.length-1];
+  let before=0;for(let i=0;i<ms.length-1;i++)before+=ms[i].width/T+LS;
+  const l=-(a.actualBoundingBoxLeft||0)/T,w=before+z.actualBoundingBoxRight/T-l;
+  const cap=g.measureText('Е').actualBoundingBoxAscent/T,asc=a.fontBoundingBoxAscent/T||.89,desc=a.fontBoundingBoxDescent/T||.22;
+  const phone=matchMedia('(max-width:768px),(pointer:coarse)').matches,W=innerWidth,H=innerHeight;
+  const m=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--edge'))||16;
+  const fs=(W-2*m)/w,base=phone?H/2+cap*fs/2:H-m-(a.actualBoundingBoxDescent||0)/T*fs;
+  el.style.fontSize=fs+'px';
+  el.style.paddingLeft=(m-l*fs)+'px';
+  el.style.top=(base-((1-asc-desc)/2+asc)*fs)+'px';
+}
+fitLogo();addEventListener('resize',fitLogo);
 function runIntro(){
   focusGame();
   const chars=document.querySelectorAll('#introLogo .ch');
-  // Fast typing: S, N, A, A, A, A, K, E
+  // Буквы появляются по одной
   const delays=[120,230,350,455,560,665,790,910];
   chars.forEach((el,idx)=>{
     introTimers.push(setTimeout(()=>el.classList.add('on'),delays[idx]||idx*120));

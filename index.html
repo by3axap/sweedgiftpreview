@@ -82,7 +82,7 @@ body.modal-open #logoLink{pointer-events:none}
 .app iframe.ready{opacity:1}
 .app-load{position:absolute;inset:0;display:grid;place-items:center;color:#8a8f99;font-size:15px}
 .app-close{position:absolute;top:calc(16px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));z-index:2;width:44px;height:44px;border-radius:50%;
- display:grid;place-items:center;background:#000;color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.85);transition:transform .2s ease}
+ display:grid;place-items:center;background:#000;color:#fff;transition:transform .2s ease}
 .app-close:active{transform:scale(.94)}
 .app-close:focus-visible{outline:3px solid #000;outline-offset:4px}
 .app-close svg{width:18px;height:18px}
@@ -227,7 +227,7 @@ body.night .ts-btn.on{background:rgba(255,186,92,.22);color:#ffdfaa;box-shadow:i
 <div class="tip" id="tip">
  <p id="tipText"></p>
  <p class="tip-sub" id="tipSub"></p>
- <button id="tipBtn" type="button"><img class="tip-emo" id="tipEmo" alt="" aria-hidden="true"><span id="tipCta"></span></button>
+ <button id="tipBtn" type="button" data-flat><img class="tip-emo" id="tipEmo" alt="" aria-hidden="true"><span id="tipCta"></span></button>
 </div>
 
 <aside class="note" id="note" aria-label="Пожелание от команды Tuman">
@@ -294,7 +294,7 @@ addEventListener('resize',apply);apply();
 // Сначала на экране появляется кот, потом загружается 3D-сцена. Игры здесь не загружаются: каждая лежит
 // отдельной страницей в apps/ и открывается только по клику на конфету.
 (function(){
-var V='?v=20261224gh25',files=['js/three-r170.js','js/model.js','js/env.js','js/candies/pchelka.js','js/scene.js','js/site.js','apps/shared/marquee.js'];
+var V='?v=20261224gh26',files=['js/three-r170.js','js/model.js','js/env.js','js/candies/pchelka.js','js/scene.js','js/site.js','apps/shared/marquee.js'];
 var box=document.getElementById('load'),cat=box.firstElementChild,started=false;
 function start(){
  if(started)return;started=true;

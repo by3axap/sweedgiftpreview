@@ -8,6 +8,7 @@ var GAP=28,SPEED=74; // отступ между повторами и скоро
 var css=document.createElement('style');
 css.textContent='.mq-on{-webkit-text-fill-color:transparent!important}.mq-on>*:not(.mq):not(.mq-shape){visibility:hidden!important}'+
  '.mq{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;border-radius:0!important;overflow:hidden!important;display:block!important;pointer-events:none!important;visibility:visible!important;opacity:1!important;transform:none!important}'+
+ '[data-flat]>.mq{border-radius:inherit!important}'+
  '.mq-b{-webkit-background-clip:text!important;background-clip:text!important;overflow:visible!important;isolation:isolate;box-shadow:none!important;-webkit-mask-image:none!important;mask-image:none!important}.mq-line{border-color:transparent!important}'+
  '.mq-shape{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;display:block!important;pointer-events:none!important;visibility:visible!important;opacity:1!important;transform:none!important;z-index:-1!important}';
 document.head.appendChild(css);
@@ -61,7 +62,7 @@ function tick(t){
  if(live.length)requestAnimationFrame(tick);else ticking=false;
 }
 function inflate(b,on){
- if(on){if(!b.matches(ICON))shape(b).to=1}else live.forEach(function(o){if(o.b===b)o.to=0});
+ if(on){if(!b.matches(ICON)&&!b.hasAttribute('data-flat'))shape(b).to=1}else live.forEach(function(o){if(o.b===b)o.to=0});
  if(!ticking&&live.length){ticking=true;last=performance.now();requestAnimationFrame(tick)}
 }
 function ours(n){return n.nodeType===1&&(n.classList.contains('mq')||n.classList.contains('mq-shape'))}

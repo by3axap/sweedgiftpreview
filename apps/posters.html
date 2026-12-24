@@ -392,7 +392,7 @@
 <style>/* поле и меню в том же стиле, что у остальных игр: жёлтая плашка, чёрная главная кнопка */
 .input-shell,#reveal-bar{background:#FFF700;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 8px 28px rgba(0,0,0,.10),0 1px 4px rgba(0,0,0,.06)}
 .input-shell{padding:6px 6px 6px 22px}
-.input-shell:focus-within{box-shadow:0 12px 36px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.06)}
+.input-shell,.input-shell:focus-within{box-shadow:none}
 #word-input{color:#111;font:500 16px/1.2 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif}
 #word-input::placeholder{color:rgba(17,17,17,.62)}
 #submit-btn{width:40px;height:40px;background:#000}
@@ -404,9 +404,9 @@
 #toast{background:#000;font:500 13px/1.25 "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif}
 @media (max-width:520px){.act-btn{padding:0 10px;font-size:14px}}
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end27">
-<script src="shared/gift-end.js?v=20261224end27"></script>
-<script src="shared/marquee.js?v=20261224end27"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end29">
+<script src="shared/gift-end.js?v=20261224end29"></script>
+<script src="shared/marquee.js?v=20261224end29"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -728,7 +728,7 @@ function drawIllus(illObj, targetCtx) {
   if (illObj.flip) targetCtx.scale(-1, 1);
   targetCtx.scale(k, k); targetCtx.translate(-it.w / 2, -it.h / 2);
   targetCtx.strokeStyle = illObj.color; targetCtx.lineCap = targetCtx.lineJoin = 'round';
-  targetCtx.lineWidth = 20 * (illObj.lw || 1); // 1: самая толстая линия, 0.5: вдвое тоньше
+  targetCtx.lineWidth = 20 * (illObj.lw || 1); // от 0.25 до 0.5 первоначальной толщины
   for (const p of it.paths) targetCtx.stroke(p);
   targetCtx.restore();
 }
@@ -1254,7 +1254,7 @@ function buildSceneForWord(rawInput, seed) {
 
   const ap = nextAcidPalette(), rt = rng((seed ^ 0x5bd1e995) >>> 0), trick = nextTricks();
   for (let i = 0; i < 4; i++) rt();
-  if (ill) ill.lw = pick(rt, [0.5, 0.5, 0.62, 0.75, 0.88, 1]);
+  if (ill) ill.lw = pick(rt, [0.25, 0.25, 0.31, 0.37, 0.44, 0.5]);
   const stars = trick === 'star' || trick === 'both' ? makeStars(rt) : null;
   const pill = trick === 'pill' || trick === 'both' ? makePill(rt, ap) : null;
 
@@ -2696,7 +2696,7 @@ btnShare.addEventListener('click', () => {
   if (!currentPosterCanvas) return;
   GiftEnd.open({
     game: 'batonchik',
-    work: { render: (w, h, o) => posterFor(currentPosterCanvas.scene, w, h, o), bg: currentPosterCanvas.scene.sc.ap.bg },
+    work: { render: (w, h, o) => posterFor(currentPosterCanvas.scene, w, h, o), sheet: { name: 'a4', render: () => posterFor(currentPosterCanvas.scene, 2480, 3508) }, bg: currentPosterCanvas.scene.sc.ap.bg },
     onAgain: returnToSphere,
     onClose() {}
   });

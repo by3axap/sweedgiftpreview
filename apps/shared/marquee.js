@@ -67,7 +67,7 @@ function inflate(b,on){
 function ours(n){return n.nodeType===1&&(n.classList.contains('mq')||n.classList.contains('mq-shape'))}
 
 // ---------- бегущая строка ----------
-var cur=null,layer=null,fixed=false,watch=null;
+var cur=null,layer=null,fixed=false,watch=null,held=null; // held: кнопка бежит и без курсора на ней
 function copy(node){
  if(node.nodeType===3)return document.createTextNode(node.nodeValue);
  if(node.nodeType!==1||ours(node))return null;
@@ -119,7 +119,7 @@ function clear(){
 function start(b){
  cur=b;inflate(b,true);
  if(b.classList.contains('note-tag'))return; // у неё своя бегущая строка
- if(!b.hasAttribute('data-still')&&!build())clear(); // короткий итог на кнопке не бежит
+ if(!build())clear();
  // надпись сменилась под курсором («Поделиться» → «Готовлю…»): строка едет уже с новой
  watch=new MutationObserver(function(ms){
   if(ms.every(function(m){return m.type==='childList'&&[].every.call(m.addedNodes,ours)&&[].every.call(m.removedNodes,ours)}))return;
@@ -130,11 +130,16 @@ function stop(){inflate(cur,false);clear();cur=null}
 document.addEventListener('pointerover',function(e){
  var b=e.pointerType!=='touch'&&e.target.closest?e.target.closest('button,[role=button],a.btn,label.cam-native'):null;
  if(b&&(b.disabled||b.offsetHeight>110))b=null; // большие области-кнопки не трогаем
+ if(!b)b=held;
  if(b===cur)return;
  if(cur)stop();
  if(b)start(b);
 },true);
 document.documentElement.addEventListener('pointerleave',function(){if(cur)stop()});
+window.GiftMarquee={hold:function(b){
+ if(held===b)return;var was=held;held=b;
+ if(b){if(cur!==b){if(cur)stop();start(b)}}else if(cur&&cur===was&&!cur.matches(':hover'))stop();
+}};
 // кнопку убрали или скрыли под курсором
-setInterval(function(){if(cur&&(!cur.isConnected||!cur.getClientRects().length||!cur.matches(':hover')))stop()},400);
+setInterval(function(){if(cur&&(!cur.isConnected||!cur.getClientRects().length||(cur!==held&&!cur.matches(':hover'))))stop()},400);
 })();

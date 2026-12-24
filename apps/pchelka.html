@@ -598,9 +598,9 @@ input[type="range"] {
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end17">
-<script src="shared/gift-end.js?v=20261224end17"></script>
-<script src="shared/marquee.js?v=20261224end17"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end21">
+<script src="shared/gift-end.js?v=20261224end21"></script>
+<script src="shared/marquee.js?v=20261224end21"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -643,7 +643,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
           <button class="pclose" type="button" data-close aria-label="Закрыть">×</button>
         </div>
         <label class="row"><span>Размер</span><input id="i-esize" type="range" min="10" max="95" value="38"><output id="l-esize">38</output></label>
-        <div class="note">Ластик мягко снимает объёмный слой, не затрагивая фоновую надпись.</div>
       </div>
 
       <!-- Background Underlay Text pane (modeled after reference app) -->
@@ -658,7 +657,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 СЛАДОСТЬ И РИСУЙ</textarea>
         </label>
 
-        <label class="f">Средний блок (главное слово)
+        <label class="f">Средний блок
           <textarea id="tMid" rows="1">Пчелка</textarea>
         </label>
 
@@ -674,13 +673,9 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
           </div>
         </div>
 
-        <div class="colors-pair">
-          <label class="cbox">Фон
-            <input id="cBg" type="color" value="#ffffff">
-          </label>
-          <label class="cbox">Цвет букв
-            <input id="cFg" type="color" value="#1e1c18">
-          </label>
+        <div class="dots">
+          <label><input id="cBg" type="color" value="#ffffff">Фон</label>
+          <label><input id="cFg" type="color" value="#1e1c18">Текст</label>
         </div>
 
         <label class="row"><span>Размер слова</span><input id="i-midScale" type="range" min="0.5" max="1.4" step="0.02" value="1.00"><output id="l-midScale">1.00</output></label>
@@ -698,7 +693,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
       <!-- Underlay Text -->
       <button class="dbtn" type="button" id="btnCard" data-pop="pCard" title="Текст подложки" aria-label="Текст подложки" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="round">
           <path d="M5.5 8V5.5h13V8"/>
           <path d="M12 5.5v13"/>
           <path d="M9.2 18.5h5.6"/>
@@ -1147,10 +1142,21 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         const t = layerOf(w, h);
         drawTinsel(t, ops, k, ox, oy);
         o.drawImage(t.canvas, 0, 0);
+        t.canvas.width = t.canvas.height = 1;
       } else {
         o.imageSmoothingQuality = 'high';
-        const S = Math.min(3, Math.ceil(k), Math.floor(Math.sqrt(7e6 / (W * H))));
-        o.drawImage(S > 1 ? sharpStrokes(S) : SH, ox, oy, W * k, H * k);
+        const S = Math.min(3, Math.ceil(k), Math.floor(Math.sqrt((isMobileView ? 4.2e6 : 7e6) / (W * H))));
+        let big = null;
+        if (S > 1) try { big = sharpStrokes(S); } catch (e) { big = null; }
+        if (big && box) { // телефон без свободной памяти возвращает пустой холст
+          const q = document.createElement('canvas');
+          q.width = q.height = 32;
+          const z = q.getContext('2d');
+          z.drawImage(big, box.x0 * S, box.y0 * S, (box.x1 - box.x0 + 2) * S, (box.y1 - box.y0 + 2) * S, 0, 0, 32, 32);
+          if (!z.getImageData(0, 0, 32, 32).data.some((v, i) => i % 4 === 3 && v > 8)) big = null;
+        }
+        o.drawImage(big || SH, ox, oy, W * k, H * k);
+        if (big) big.width = big.height = 1;
       }
       return c;
     }
@@ -1909,5 +1915,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   window.addEventListener('resize', resizeBuffer);
 })();
 </script>
+<script src="shared/panel.js?v=20261224end21"></script>
 </body>
 </html>

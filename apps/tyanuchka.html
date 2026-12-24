@@ -673,9 +673,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site .rec-badge{right:calc(72px + env(safe-area-inset-right,0px));top:calc(24px + env(safe-area-inset-top,0px))}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end17">
-<script src="shared/gift-end.js?v=20261224end17"></script>
-<script src="shared/marquee.js?v=20261224end17"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end21">
+<script src="shared/gift-end.js?v=20261224end21"></script>
+<script src="shared/marquee.js?v=20261224end21"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -683,6 +683,21 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 </script>
 <link rel="stylesheet" href="../vendor/fonts/pp-neue-montreal/fonts.css">
 <style>*{font-synthesis:none}.dbtn svg,.mini-btn svg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}@media(hover:hover){.dbtn:hover svg,.mini-btn:hover svg{transform:scale(1.16)}}</style>
+<style>/* три круглых превью алгоритмов над меню */
+#dock{position:relative}
+#dock .effect-anchor{position:static}
+.fx-stretch,.fx-sphere,.fx-dissolve{display:block;width:100%;height:100%;border-radius:50%;background:center/100% 100% no-repeat}
+.fx-stretch{background-image:url(data:image/webp;base64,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)}.fx-sphere{background-image:url(data:image/webp;base64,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)}.fx-dissolve{background-image:url(data:image/webp;base64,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)}
+#effectTrigger,#effectTrigger.open{background:none;box-shadow:none}
+.effects-popup{left:0;right:0;bottom:100%;transform:none;flex-direction:row;justify-content:center;gap:10px;padding-bottom:10px;visibility:hidden;transition:visibility 0s linear .22s}
+.effects-popup.open{visibility:visible;transition-delay:0s}
+.effect-option,.effect-option.active{flex:1 1 0;width:auto;max-width:92px;height:auto;aspect-ratio:1;border:0;border-radius:50%;background:none;box-shadow:none}
+@media(hover:hover){.effects-popup.open .effect-option:hover{transform:scale(1.06);transition-delay:0s}}
+.effect-option:focus-visible{outline:2px solid #3748FF;outline-offset:2px}
+.one-swatch{display:block;width:20px;height:20px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+.pairs{display:flex;gap:10px;padding:1px}
+.pair{width:28px;height:28px;padding:0;border:0;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.14);cursor:pointer}
+</style>
 </head>
 <body data-game="tyanuchka">
 
@@ -706,12 +721,11 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
       <textarea
         id="textInput"
         rows="3"
-        placeholder="введите текст&#10;Enter или Shift+Enter — новая строка"
+        placeholder="Введите текст"
         autocomplete="off"
         spellcheck="false"
         aria-label="Текст"
       >ПОТЯНИ&#10;МЕНЯ</textarea>
-      <div class="phint" id="textHint">Можно вводить сколько угодно строк: Enter или Shift+Enter переносит на строку ниже.</div>
     </div>
 
     <!-- Colors pane -->
@@ -720,33 +734,15 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         <span>Цвета</span>
         <button class="pclose" type="button" data-close aria-label="Закрыть">×</button>
       </div>
-      <div class="color-row">
-        <label class="color-card" title="Цвет букв">
-          <span>Буквы</span>
-          <span class="color-card-dot" id="fgDot" style="background:#ff1c12;">
-            <input id="fgPicker" type="color" value="#ff1c12" aria-label="Цвет букв">
-          </span>
-        </label>
-        <label class="color-card" title="Цвет фона">
-          <span>Фон</span>
-          <span class="color-card-dot" id="bgDot" style="background:#ffffff;">
-            <input id="bgPicker" type="color" value="#ffffff" aria-label="Цвет фона">
-          </span>
-        </label>
+      <div class="dots">
+        <label><input id="bgPicker" type="color" value="#ffffff">Фон</label>
+        <label><input id="fgPicker" type="color" value="#ff1c12">Текст</label>
       </div>
-      <div class="preset-grid">
-        <button class="pchip" type="button" data-preset="#ffffff|#000000">
-          <span class="swatch-mini"><i style="background:#ffffff"></i><i style="background:#000000"></i></span>Белый / Чёрный
-        </button>
-        <button class="pchip" type="button" data-preset="#000000|#ffffff">
-          <span class="swatch-mini"><i style="background:#000000"></i><i style="background:#ffffff"></i></span>Чёрный / Белый
-        </button>
-        <button class="pchip" type="button" data-preset="#ff1c12|#000000">
-          <span class="swatch-mini"><i style="background:#ff1c12"></i><i style="background:#000000"></i></span>Красный / Чёрный
-        </button>
-        <button class="pchip" type="button" data-preset="#141414|#ffff00">
-          <span class="swatch-mini"><i style="background:#141414"></i><i style="background:#ffff00"></i></span>Чёрный / Жёлтый
-        </button>
+      <div class="pairs">
+        <button class="pair" type="button" data-preset="#ffffff|#000000" title="Белый на чёрном" aria-label="Белый на чёрном" style="background:linear-gradient(90deg,#000000 50%,#ffffff 50%)"></button>
+        <button class="pair" type="button" data-preset="#000000|#ffffff" title="Чёрный на белом" aria-label="Чёрный на белом" style="background:linear-gradient(90deg,#ffffff 50%,#000000 50%)"></button>
+        <button class="pair" type="button" data-preset="#ff1c12|#000000" title="Красный на чёрном" aria-label="Красный на чёрном" style="background:linear-gradient(90deg,#000000 50%,#ff1c12 50%)"></button>
+        <button class="pair" type="button" data-preset="#141414|#ffff00" title="Чёрный на жёлтом" aria-label="Чёрный на жёлтом" style="background:linear-gradient(90deg,#ffff00 50%,#141414 50%)"></button>
       </div>
     </div>
   </div>
@@ -756,62 +752,33 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     <!-- Effect selector circle (3 circular buttons open above it) -->
     <div class="effect-anchor" id="effectAnchor">
       <div class="effects-popup" id="effectsPopup" role="menu" aria-label="Выбор эффекта">
-        <button class="effect-option active" type="button" data-effect="stretch" title="Тянучка" role="menuitem">
-          <span class="effect-tip">Тянучка</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>
-          </svg>
-        </button>
-        <button class="effect-option" type="button" data-effect="sphere" title="Сфера" role="menuitem">
-          <span class="effect-tip">Сфера</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="8.5"/>
-            <ellipse cx="12" cy="12" rx="3.8" ry="8.5"/>
-            <path d="M3.8 9.2h16.4M3.8 14.8h16.4"/>
-          </svg>
-        </button>
-        <button class="effect-option" type="button" data-effect="dissolve" title="Распад" role="menuitem">
-          <span class="effect-tip">Распад</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 17c1.5-2.5 2-4.5 4.2-6 1.8-1.2 4.3-1 5.6-3.2 1-1.6 1.4-2.8 2.7-3.3"/>
-            <circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none"/>
-            <circle cx="14.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/>
-            <circle cx="19" cy="17.5" r="0.9" fill="currentColor" stroke="none"/>
-            <circle cx="9.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/>
-          </svg>
-        </button>
+        <button class="effect-option active" type="button" data-effect="stretch" title="Тянучка" aria-label="Тянучка" role="menuitem"><i class="fx-stretch"></i></button>
+        <button class="effect-option" type="button" data-effect="sphere" title="Сфера" aria-label="Сфера" role="menuitem"><i class="fx-sphere"></i></button>
+        <button class="effect-option" type="button" data-effect="dissolve" title="Распад" aria-label="Распад" role="menuitem"><i class="fx-dissolve"></i></button>
       </div>
 
-      <button class="dbtn" id="effectTrigger" type="button" title="Эффекты" aria-expanded="false" aria-haspopup="menu">
-        <span id="effectTriggerIcon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>
-          </svg>
-        </span>
-      </button>
+      <button class="dbtn" id="effectTrigger" type="button" title="Эффекты" aria-label="Эффекты" aria-expanded="false" aria-haspopup="menu"><i class="fx-stretch" id="effectTriggerIcon"></i></button>
     </div>
 
     <!-- Text button -->
     <button class="dbtn" id="btnText" type="button" title="Текст" aria-label="Текст">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M5 6h14M12 6v13M8.5 19h7"/>
-      </svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="round">
+          <path d="M5.5 8V5.5h13V8"/>
+          <path d="M12 5.5v13"/>
+          <path d="M9.2 18.5h5.6"/>
+        </svg>
     </button>
 
     <!-- Colors button -->
     <button class="dbtn" id="btnColors" type="button" title="Цвета" aria-label="Цвета">
-      <span class="dual-swatch">
-        <span class="sw-fg" id="fgMini" style="background:#ff1c12;"></span>
-        <span class="sw-bg" id="bgMini" style="background:#ffffff;"></span>
-      </span>
+      <span class="one-swatch" id="fgMini" style="background:#ff1c12"></span>
     </button>
 
     <div class="dsep"></div>
 
     <!-- Record 60fps button -->
     <button id="save" type="button" title="Запись 60 fps">
-      <span class="rec-dot"></span>
-      <span id="saveLabel">Запись</span>
+      <span id="saveLabel">Записать</span>
     </button>
   </div>
 </div>
@@ -833,10 +800,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   var textHint = document.getElementById('textHint');
   var fgPicker = document.getElementById('fgPicker');
   var bgPicker = document.getElementById('bgPicker');
-  var fgDot = document.getElementById('fgDot');
-  var bgDot = document.getElementById('bgDot');
   var fgMini = document.getElementById('fgMini');
-  var bgMini = document.getElementById('bgMini');
 
   var effectTrigger = document.getElementById('effectTrigger');
   var effectTriggerIcon = document.getElementById('effectTriggerIcon');
@@ -853,12 +817,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   var effectButtons = Array.prototype.slice.call(effectsPopup.querySelectorAll('.effect-option'));
   var presetButtons = Array.prototype.slice.call(document.querySelectorAll('[data-preset]'));
   var closeButtons = Array.prototype.slice.call(document.querySelectorAll('[data-close]'));
-
-  var EFFECT_ICONS = {
-    stretch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>',
-    sphere: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.8 9.2h16.4M3.8 14.8h16.4"/></svg>',
-    dissolve: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17c1.5-2.5 2-4.5 4.2-6 1.8-1.2 4.3-1 5.6-3.2 1-1.6 1.4-2.8 2.7-3.3"/><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="17.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="9.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>'
-  };
 
   // Shared tight gap ratio matching the attached screenshot ("HELLO" / "MAN"):
   // ~7% of actual glyph height between bottom of line N and top of line N+1
@@ -908,9 +866,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     state.fgRGB = hexToRgbNorm(state.fgHex);
     bgPicker.value = state.bgHex;
     fgPicker.value = state.fgHex;
-    bgDot.style.background = state.bgHex;
-    fgDot.style.background = state.fgHex;
-    bgMini.style.background = state.bgHex;
     fgMini.style.background = state.fgHex;
     document.documentElement.style.setProperty('--bg', state.bgHex);
     document.documentElement.style.setProperty('--fg', state.fgHex);
@@ -968,8 +923,21 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     }
   }
 
+  // мышь: превью выпадают при наведении; телефон: по касанию
+  var hoverTimer = null, byHover = false;
+  effectAnchor.addEventListener('pointerenter', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(hoverTimer);
+    if (!state.menuOpen) { byHover = true; setMenuOpen(true); }
+  });
+  effectAnchor.addEventListener('pointerleave', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(function () { setMenuOpen(false); }, 320);
+  });
   effectTrigger.addEventListener('click', function (e) {
     e.stopPropagation();
+    if (byHover && state.menuOpen) { byHover = false; return; }
     setMenuOpen(!state.menuOpen);
   });
   btnText.addEventListener('click', function (e) {
@@ -1002,7 +970,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     effectButtons.forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-effect') === name);
     });
-    effectTriggerIcon.innerHTML = EFFECT_ICONS[name];
+    effectTriggerIcon.className = 'fx-' + name;
     setMenuOpen(false);
 
     // Keep consistent user-selected colors (default: red on white)
@@ -1056,16 +1024,19 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   };
 
   var dlStrengthTimer = null;
-  var dlBack = null; // возврат букв: откуда начали и сколько прошло
+  var dlPosTimer = null;
 
   function triggerDoubleLogoMotion() {
     state.dlStrengthTarget = 1;
     state.dlPosStrengthTarget = 1;
     clearTimeout(dlStrengthTimer);
+    clearTimeout(dlPosTimer);
+    dlPosTimer = setTimeout(function () {
+      state.dlPosStrengthTarget = 0;
+    }, 1000);
     dlStrengthTimer = setTimeout(function () {
       state.dlStrengthTarget = 0;
-      state.dlPosStrengthTarget = 0;
-    }, 300);
+    }, 2000);
   }
 
   function updatePointerFromEvent(e) {
@@ -1138,72 +1109,46 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
   var FONT_STRETCH = '700 200px "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif';
 
-  // Helper: draw centered multi-line text using exact actual glyph height + tight 7.5% gap
-  // Matches the attached screenshot ("HELLO" / "MAN") across Sphere and Dissolve!
-  function drawTightMultiLine(ctx, cw, ch, lines, maxWRatio, maxHRatio, weight, family) {
-    var testSize = 240;
-    if (H > W) { stretchLines(ctx, cw, ch, lines, weight + ' ' + testSize + 'px ' + family); return; }
-    ctx.font = weight + ' ' + testSize + 'px ' + family;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-
-    var maxLineW = 1;
-    var rowMetrics = [];
-    for (var i = 0; i < lines.length; i++) {
-      var str = lines[i] && lines[i].length ? lines[i] : ' ';
-      var m = ctx.measureText(str);
-      var w = Math.max(1, m.width);
-      var asc = m.actualBoundingBoxAscent || testSize * 0.72;
-      var desc = m.actualBoundingBoxDescent || (str.trim() === '' ? 0 : testSize * 0.02);
-      if (str.trim() === '') { asc = testSize * 0.72; desc = 0; }
-      if (w > maxLineW) maxLineW = w;
-      rowMetrics.push({ str: str, asc: asc, desc: desc, h: Math.max(testSize * 0.35, asc + desc) });
-    }
-
-    var avgH = 0;
-    for (var j = 0; j < rowMetrics.length; j++) avgH += rowMetrics[j].h;
-    avgH = avgH / Math.max(1, rowMetrics.length);
-    var baseGap = lines.length > 1 ? avgH * TIGHT_GAP_RATIO : 0;
-
-    var totalTestH = baseGap * (lines.length - 1);
-    for (var k = 0; k < rowMetrics.length; k++) totalTestH += rowMetrics[k].h;
-
-    var scaleW = (cw * maxWRatio) / maxLineW;
-    var scaleH = (ch * maxHRatio) / Math.max(1, totalTestH);
-    var scale = Math.min(scaleW, scaleH);
-    var fs = Math.max(16, testSize * scale);
-
-    ctx.font = weight + ' ' + fs + 'px ' + family;
-    var gap = baseGap * scale;
-    var totalH = totalTestH * scale;
-    var yTop = (ch - totalH) * 0.5;
-
-    for (var r = 0; r < rowMetrics.length; r++) {
-      var rm = rowMetrics[r];
-      var ascScaled = rm.asc * scale;
-      var hScaled = rm.h * scale;
-      var baselineY = yTop + ascScaled;
-      ctx.fillText(rm.str, cw * 0.5, baselineY);
-      yTop += hScaled + gap;
-    }
-  }
-
+  // Набор строк. Все буквы одного размера и одной ширины: длинная строка уменьшает весь кегль, а не сжимается сама.
+  // Расстояние между строками считается от края самих букв (по «Н»), выносные у «Й», «Ё», «Д» на него не влияют.
+  // Компьютер и первый алгоритм: обычные пропорции шрифта. Телефон, остальные алгоритмы: буквы вытянуты по высоте экрана,
+  // вытянутость одна на любой текст.
   var zone = null; // где на телефоне стоят буквы: по ним кадрируется видео
-  function stretchLines(ctx, cw, ch, lines, font) {
-    var k = cw / W, side = 14 * k;
-    var ky = ch / H, top = 71 * ky, bottom = (document.getElementById('dock').getBoundingClientRect().top - 12) * ky; // холст букв бывает сжат по высоте
-    zone = { y: (top + bottom) / 2 / ch, h: (bottom - top) / ch };
-    var gap = Math.min(14 * k, (bottom - top) * 0.02), rowH = (bottom - top - gap * (lines.length - 1)) / lines.length;
-    ctx.font = font;
+  function drawTightMultiLine(ctx, cw, ch, lines, maxWRatio, maxHRatio, weight, family) {
+    var T = 240, phone = H > W;
+    ctx.font = weight + ' ' + T + 'px ' + family;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    lines.forEach(function (line, i) {
-      var m = ctx.measureText(line), l = m.actualBoundingBoxLeft, w = Math.max(1, l + m.actualBoundingBoxRight);
-      var a = m.actualBoundingBoxAscent, h = Math.max(1, a + Math.max(0, m.actualBoundingBoxDescent));
+    var cap = ctx.measureText('Н').actualBoundingBoxAscent || T * 0.72;
+    var ink = function (str) {
+      var m = ctx.measureText(str), l = m.actualBoundingBoxLeft || 0;
+      return { l: l, w: Math.max(1, l + (m.actualBoundingBoxRight || m.width)),
+        up: Math.max(0, (m.actualBoundingBoxAscent || 0) - cap), down: Math.max(0, m.actualBoundingBoxDescent || 0) };
+    };
+    var rows = lines.map(ink), maxW = 1, gap = cap * TIGHT_GAP_RATIO, i;
+    rows.forEach(function (r) { maxW = Math.max(maxW, r.w); });
+    // выносные не должны касаться соседней строки: тогда отступ чуть больше, но одинаковый везде
+    for (i = 1; i < rows.length; i++) if (rows[i].up > cap * 0.06 || rows[i - 1].down > cap * 0.06) gap = Math.max(gap, rows[i].up + rows[i - 1].down + cap * 0.045);
+    var up = rows[0].up, down = rows[rows.length - 1].down, block = cap * rows.length + gap * (rows.length - 1);
+
+    var kx = cw / W, ky = ch / H, top = ch * (1 - maxHRatio) / 2, bottom = ch - top, availW = cw * maxWRatio, tall = 1;
+    if (phone) {
+      top = 71 * ky; bottom = (document.getElementById('dock').getBoundingClientRect().top - 12) * ky;
+      zone = { y: (top + bottom) / 2 / ch, h: (bottom - top) / ch };
+      availW = cw - 28 * kx;
+      if (state.effect !== 'stretch') { // «ПОТЯНИ МЕНЯ» занимает весь экран, этой вытянутости держатся и другие слова
+        var base = ink('ПОТЯНИ').w;
+        tall = Math.max(1, ((bottom - top) / ky) / (cap * (2 + TIGHT_GAP_RATIO)) / ((availW / kx) / base));
+      }
+    }
+    // s: масштаб в пикселях экрана; холст может быть сжат по одной из сторон, поэтому kx и ky отдельно
+    var s = Math.min(availW / kx / maxW, (bottom - top) / ky / ((block + (phone ? up + down : 0)) * tall));
+    var y = (top + bottom) / 2 + ((phone ? up - down : 0) - block) / 2 * s * tall * ky + cap * s * tall * ky;
+    rows.forEach(function (r, n) {
       ctx.save();
-      ctx.translate(side, top + i * (rowH + gap));
-      ctx.scale((cw - side * 2) / w, rowH / h);
-      ctx.fillText(line, l, a);
+      ctx.translate((cw - r.w * s * kx) / 2, y + n * (cap + gap) * s * tall * ky);
+      ctx.scale(s * kx, s * tall * ky);
+      ctx.fillText(lines[n], r.l, 0);
       ctx.restore();
     });
   }
@@ -1308,8 +1253,9 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
   // Rasterize crisp multi-line text mask for Dissolve effect
   function buildDissolveMask() {
-    var cw = Math.max(512, Math.min(2048, Math.floor(W * dpr)));
-    var ch = Math.max(512, Math.min(2048, Math.floor(H * dpr)));
+    var fit = Math.min(1, 3072 / (Math.max(W, H) * dpr)); // уменьшаем обе стороны одинаково
+    var cw = Math.max(2, Math.floor(W * dpr * fit));
+    var ch = Math.max(2, Math.floor(H * dpr * fit));
     textMaskCanvas.width = cw;
     textMaskCanvas.height = ch;
 
@@ -1329,8 +1275,9 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
   // Rasterize Sphere Warp texture: exact user lines centered LARGE, NO duplication!
   function buildSphereTexture() {
-    var cw = Math.max(512, Math.min(2048, Math.floor(W * dpr)));
-    var ch = Math.max(512, Math.min(2048, Math.floor(H * dpr)));
+    var fit = Math.min(1, 3072 / (Math.max(W, H) * dpr)); // уменьшаем обе стороны одинаково
+    var cw = Math.max(2, Math.floor(W * dpr * fit));
+    var ch = Math.max(2, Math.floor(H * dpr * fit));
     sphereCanvas.width = cw;
     sphereCanvas.height = ch;
 
@@ -1854,7 +1801,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     clearInterval(timerId);
     timerId = null;
     saveBtn.classList.remove('recording');
-    saveLabel.textContent = 'Запись';
+    saveLabel.textContent = 'Записать';
     recBadge.classList.remove('active');
     var rec = recorder;
     recorder = null;
@@ -1915,17 +1862,8 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 
     // Exact DoubleLogo exponential damp: O(a, b, 0.4, dt) = (a - b) * 0.4^(dt * 10) + b
     var dlFactor = Math.pow(0.4, dt * 10);
-    if (state.dlStrengthTarget) {
-      dlBack = null;
-      state.dlStrength = 1 - (1 - state.dlStrength) * dlFactor;
-      state.dlPosStrength = 1 - (1 - state.dlPosStrength) * dlFactor;
-    } else { // плавный разгон и плавная остановка за 0,75 с
-      if (!dlBack) dlBack = { t: 0, a: state.dlStrength, p: state.dlPosStrength };
-      dlBack.t = Math.min(1, dlBack.t + dt / 0.75);
-      var left = 1 - dlBack.t * dlBack.t * (3 - 2 * dlBack.t);
-      state.dlStrength = dlBack.a * left;
-      state.dlPosStrength = dlBack.p * left;
-    }
+    state.dlStrength = (state.dlStrength - state.dlStrengthTarget) * dlFactor + state.dlStrengthTarget;
+    state.dlPosStrength = (state.dlPosStrength - state.dlPosStrengthTarget) * dlFactor + state.dlPosStrengthTarget;
     state.dlMouseX = (state.dlMouseX - pointer.x) * dlFactor + pointer.x;
     state.dlMouseY = (state.dlMouseY - (1.0 - pointer.y)) * dlFactor + (1.0 - pointer.y);
 
@@ -2020,5 +1958,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   requestAnimationFrame(frame);
 })();
 </script>
+<script src="shared/panel.js?v=20261224end21"></script>
 </body>
 </html>

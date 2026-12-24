@@ -95,7 +95,7 @@ function drawGreeting(c,w,h,game,o){
 function drawWork(c,w,h,wk,o){
  o=o||{};var s=wk.canvas,top=o.top||0,bot=o.bottom||0;
  if(wk.render){ // игра сама верстает работу под нужный размер
-  var key=w+'x'+h,m=wk.made=wk.made||{};if(!m[key]){
+  var key=w+'x'+h,m=wk.made=wk.made||{};if(cur&&c===cx)cur.shown=key;if(!m[key]){
    var ks=Object.keys(m).filter(function(k){return k!==PIC_W+'x'+PIC_H});if(ks.length>1)delete m[ks[0]]; // после поворота экрана старый размер не нужен
    m[key]=wk.render(w,h,{top:top,bottom:bot})}
   c.drawImage(m[key],0,0,w,h);return}
@@ -225,7 +225,7 @@ function close(){
  if(!cur)return;job++;cancelAnimationFrame(raf);vid.pause();vid.removeAttribute('src');vid.load();
  if(cur.url)URL.revokeObjectURL(cur.url);cur=null;root.classList.remove('open');root.hidden=true;tell('gift:end-off');
 }
-function label(t,still){btnShare.toggleAttribute('data-still',!!still);btnShare.textContent=t} // still: надпись не бежит под курсором
+function label(t,wide){btnShare.toggleAttribute('data-wide',!!wide);if(btnShare.textContent!==t||!wide)btnShare.textContent=t} // wide: длинной надписи нужна кнопка пошире
 var tt=0,toastDo=null;
 // btn: true даёт кнопку «Скопировать текст», [надпись, действие] даёт свою
 function toast(t,btn,ms){clearTimeout(tt);toastDo=btn&&btn[1]||null;toastEl.lastChild.textContent=btn&&btn[0]||'Скопировать текст';toastEl.classList.toggle('on',!!t);toastEl.firstChild.textContent=t||toastEl.firstChild.textContent;toastEl.lastChild.hidden=!btn;if(t)tt=setTimeout(function(){toastEl.classList.remove('on')},ms||4200)}
@@ -238,16 +238,31 @@ function link(){ // ссылка на конкретную игру: главн�
   return (l.origin&&l.origin!=='null'?l.origin:'file://')+l.pathname.replace(/index\.html$/,'')+'#'+cur.game}catch(e){return location.href.split('#')[0]}}
 function caption(){var g=info(cur.game);return g.wish+'\n\nИгра «'+g.name+'» в «Сладком подарке» от Tuman: '+link()}
 function ext(m){return /mp4/.test(m)?'mp4':'webm'}
+// Когда телефону не хватает памяти, большой холст молча остаётся пустым. Такую картинку не отдаём: делаем её меньше
+function blank(c){
+ try{var q=canvas(27,48),x=q.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,27,48);
+  var d=x.getImageData(0,0,27,48).data,i=4;for(;i<d.length;i++)if(Math.abs(d[i]-d[i%4])>6)return false}catch(e){}
+ return true}
+function shrink(c){c.width=c.height=1}
+function workPic(c){
+ var sizes=[PIC_W,OUT_W,720];
+ return (function next(i){
+  var w=sizes[i],h=Math.round(w*16/9),b,ok=false;
+  if(!w){ // последний запас: то, что уже видно на экране
+   var m=c.work.made,k=m&&Object.keys(m)[0];return k?toBlob(m[k]):Promise.resolve(null)}
+  try{b=canvas(w,h);drawWork(b.getContext('2d'),w,h,c.work,{top:Math.round(140*w/PIC_W),bottom:Math.round(100*w/PIC_W)});ok=!blank(b)}catch(e){console.warn('GiftEnd:',e)}
+  var key=w+'x'+h;if(c.work.made&&c.work.made[key]&&key!==c.shown){shrink(c.work.made[key]);delete c.work.made[key]}
+  if(!ok){if(b)shrink(b);return next(i+1)}
+  return toBlob(b).then(function(r){shrink(b);return r&&r.size>200?r:next(i+1)});
+ })(0)}
 function prepare(id){
  var c=cur,p=c.files={};
  p.done=ready.then(function(){return new Promise(function(r){setTimeout(r,500)})}).then(function(){ // сначала карточка плавно появляется
   if(id!==job)return;
-  var a=canvas(PIC_W,PIC_H),b=canvas(PIC_W,PIC_H);
-  drawGreeting(a.getContext('2d'),PIC_W,PIC_H,c.game,{top:40,bottom:40});
-  drawWork(b.getContext('2d'),PIC_W,PIC_H,c.work,{top:140,bottom:100});
-  function free(x){x.width=x.height=1;if(c.work.made)delete c.work.made[PIC_W+'x'+PIC_H]}
-  var one=c.single?Promise.resolve(null):toBlob(a);
-  return one.then(function(ra){free(a);return toBlob(b).then(function(rb){free(b);return [ra,rb]})}).then(function(r){
+  var one=Promise.resolve(null);
+  if(!c.single){var a=canvas(PIC_W,PIC_H);drawGreeting(a.getContext('2d'),PIC_W,PIC_H,c.game,{top:40,bottom:40});one=toBlob(a).then(function(r){shrink(a);return r})}
+  return one.then(function(ra){return workPic(c).then(function(rb){return [ra,rb]})}).then(function(r){
+   if(!r[1])throw new Error('карточка не получилась');
    p.work=file(r[1],c.single?'otkrytka':'moya-rabota');
    if(!c.single)p.card=file(r[0],'otkrytka');
    if(c.work.video&&c.work.video.size)p.video=new File([c.work.video],name('video')+'.'+ext(c.work.video.type),{type:c.work.video.type.split(';')[0]});
@@ -339,8 +354,8 @@ function phoneShare(p){
    (что двигается, то видео). Всё, что произошло, написано на самой кнопке, без плашек. */
 function desktopShare(p){
  var c=cur,copied=copyText(); // копируем сразу по нажатию, даже если файлы ещё готовятся
- blur();busy=true;c.hold=true;if(!p.ready)label('Готовим…');
- p.done.then(function(){return cur===c&&p.work?saveBoth(p):false}).then(function(saved){return copied.then(function(ok){
+ blur();busy=true;c.hold=true;label('Скачано и скопировано',true); // надпись меняется прямо по нажатию; если что-то не выйдет, ниже она исправится
+ p.done.then(function(){return p.work?saveBoth(p):false}).then(function(saved){return copied.then(function(ok){
   busy=false;if(cur!==c)return;
   label(saved&&ok?'Скачано и скопировано':saved?'Скачано':ok?'Скопировано':'Не получилось',true);
   setTimeout(function(){if(cur!==c||busy)return;c.hold=false;t0=performance.now();label('Поделиться')},3200)})})

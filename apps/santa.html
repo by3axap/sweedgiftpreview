@@ -421,9 +421,9 @@ input[type=range]{width:100%;margin:0;accent-color:#111111;height:22px;cursor:po
 
 </style><style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end17">
-<script src="shared/gift-end.js?v=20261224end17"></script>
-<script src="shared/marquee.js?v=20261224end17"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end21">
+<script src="shared/gift-end.js?v=20261224end21"></script>
+<script src="shared/marquee.js?v=20261224end21"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -459,10 +459,9 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
             <input type="text" class="hexin" id="hexIn" value="#E55A35" maxlength="7" aria-label="HEX цвет">
           </div>
         </div>
-        <div class="row">Размер<input type="range" id="size" min="2" max="80" value="16"><output id="osize"></output></div>
-        <div class="row">Нажим<input type="range" id="op" min="8" max="100" value="80"><output id="oop"></output></div>
-        <div class="row">Растушёвка<input type="range" id="soft" min="0" max="100" value="35"><output id="osoft"></output></div>
-        <div class="pv" id="pv"></div>
+        <div class="row"><span>Размер</span><input type="range" id="size" min="2" max="80" value="16"><output id="osize"></output></div>
+        <div class="row"><span>Нажим</span><input type="range" id="op" min="8" max="100" value="80"><output id="oop"></output></div>
+        <div class="row"><span>Растушёвка</span><input type="range" id="soft" min="0" max="100" value="35"><output id="osoft"></output></div>
       </div>
 
       <!-- Card / Text popover -->
@@ -477,14 +476,13 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 РИСУЙТЕ ПО ДЕДУ
 ТЯНИТЕ ПО ФОНУ
 ЧТОБЫ ВРАЩАТЬ</textarea></label>
-        <label class="f">Средний блок (по центру)<textarea id="tMid" rows="3">Пускай в новом году будет больше поводов для праздника,
+        <label class="f">Средний блок<textarea id="tMid" rows="3">Пускай в новом году будет больше поводов для праздника,
 и ничего не откладывается в долгий ящик!</textarea></label>
         <label class="f">Нижний блок<textarea id="tBot" rows="1">2027</textarea></label>
-        <div class="cols">
-          <label class="f">Фон<input type="color" id="cBg" value="#ff0000"></label>
-          <label class="f">Текст<input type="color" id="cFg" value="#d8ff4e"></label>
+        <div class="dots">
+          <label><input type="color" id="cBg" value="#ff0000">Фон</label>
+          <label><input type="color" id="cFg" value="#d8ff4e">Текст</label>
         </div>
-        <div class="note">Шрифт — Helvetica Neue Bold (или ближайший Helvetica/Arial).</div>
       </div>
     </div>
 
@@ -643,8 +641,7 @@ function upd(){drawSV();for(const k in sl)$('#o'+k).textContent=sl[k].value+(k==
  if($('#cPick'))$('#cPick').value=hx;
  if($('#hexIn')&&document.activeElement!==$('#hexIn'))$('#hexIn').value=hx.toUpperCase();
  if($('#brushTitle'))$('#brushTitle').textContent=tool=='erase'?'Ластик':'Кисть и цвет';
- if($('#colorSec'))$('#colorSec').hidden=(tool==='erase');
- $('#pv').style.background=tool=='erase'?'var(--chip)':`radial-gradient(circle,rgba(${c},${o}) ${h}%,rgba(${c},0) 100%),var(--chip)`}
+ if($('#colorSec'))$('#colorSec').hidden=(tool==='erase');}
 const updUndo=()=>{$('#undo').classList.toggle('dis',!undo.length)};
 const pick=e=>{const r=$('#svw').getBoundingClientRect();Sa=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));V=1-Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));upd()};
 let dragSV=false;$('#svw').onpointerdown=e=>{dragSV=true;e.currentTarget.setPointerCapture(e.pointerId);pick(e)};
@@ -751,4 +748,5 @@ document.getElementById('save').addEventListener('click',()=>{
 });
 </script>
 
+<script src="shared/panel.js?v=20261224end21"></script>
 </body></html>

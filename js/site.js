@@ -70,12 +70,14 @@ function showTip(id){
  if(scene.setHoverCandy)scene.setHoverCandy(id);
  fillTip(id);
  placeById(id);tip.classList.add('on');
+ if(window.GiftMarquee)GiftMarquee.hold(tipBtn);
 }
 function hideTip(now){
  clearTimeout(timer);
  if(scene.isMobile()&&open)return; // на телефоне плашкой управляет mobTip
  var go=function(){
   if(tip)tip.classList.remove('on');
+  if(window.GiftMarquee)GiftMarquee.hold(null);
   activeId=null;
   if(scene.setHoverCandy)scene.setHoverCandy(null);
   if(glCanvas)document.body.style.cursor='';
@@ -86,7 +88,7 @@ function hideTip(now){
 var lastHoverId=null,downX=0,downY=0,downTime=0;
 if(glCanvas){
  window.addEventListener('pointermove',function(e){
-  if(e.target&&e.target.closest&&e.target.closest('#tip,#app,#noteSig,#noteClose'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#tip,#app,#noteSig,#noteClose,#logoLink'))return;
   if(e.pointerType==='touch'||!open||body.classList.contains('modal-open'))return;
   if(scene.isMobile&&scene.isMobile())return;
   var id=scene.pickCandy?scene.pickCandy(e.clientX,e.clientY):null;
@@ -103,11 +105,11 @@ if(glCanvas){
   if(!hoveringTip)hideTip();
  });
  window.addEventListener('pointerdown',function(e){
-  if(e.target&&e.target.closest&&e.target.closest('#tip,#app,#noteSig,#noteClose'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#tip,#app,#noteSig,#noteClose,#logoLink'))return;
   downX=e.clientX;downY=e.clientY;downTime=performance.now();
  });
  window.addEventListener('pointerup',function(e){
-  if(e.target&&e.target.closest&&e.target.closest('#tip,#app,#noteSig,#noteClose'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#tip,#app,#noteSig,#noteClose,#logoLink'))return;
   if(!open||body.classList.contains('modal-open'))return;
   // Игнорируем свайп/перетаскивание
   if(Math.hypot(e.clientX-downX,e.clientY-downY)>14)return;
@@ -168,7 +170,7 @@ function openGame(id){
   f.classList.add('ready');f.contentWindow.postMessage('gift:go','*');
   if(app.classList.contains('on')){f.focus();try{f.contentWindow.focus()}catch(e){}}
  })()};
- f.src=c.dataset.app+'?v=20261224end17';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
+ f.src=c.dataset.app+'?v=20261224end21';app.classList.remove('end');setHash(id);app.insertBefore(f,closeBtn);
  app.setAttribute('aria-label',c.dataset.title);app.setAttribute('aria-hidden','false');
  hideTip(true);body.classList.add('modal-open');
  app.offsetWidth;app.classList.add('on');

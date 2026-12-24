@@ -212,9 +212,9 @@ canvas#poster{
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end17">
-<script src="shared/gift-end.js?v=20261224end17"></script>
-<script src="shared/marquee.js?v=20261224end17"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end21">
+<script src="shared/gift-end.js?v=20261224end21"></script>
+<script src="shared/marquee.js?v=20261224end21"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -414,16 +414,6 @@ const WISH_PHRASES=[
   "главных кубков",
   "ясной головы"
 ];
-function buildWish(eaten){
-  const seen=[],fb=['громкого смеха','классных идей','бесконечной удачи'];
-  for(const it of eaten){
-    const ph=WISH_PHRASES[it.idx%WISH_PHRASES.length];
-    if(ph&&!seen.includes(ph))seen.push(ph);
-  }
-  while(seen.length<3)seen.push(fb[seen.length%fb.length]);
-  const pick=seen.sort(()=>Math.random()-.5).slice(0,3);
-  return['В 2027 желаем тебе',pick[0]+',',pick[1]+' и '+pick[2]+'.'];
-}
 let plan=null;
 // раскладку наград выбираем один раз, чтобы на экране и в файле был один и тот же постер
 function planPoster(){
@@ -437,7 +427,7 @@ function planPoster(){
     return{idx:item.idx,x:z[0]+(Math.random()-.5)*.09,y:Math.max(.02,Math.min(1,z[1]+(Math.random()-.5)*.08+layer*.05*(Math.random()>.5?1:-1))),
       sz:z[2]*(.86+Math.random()*.28)*(layer?.85:1),rot:(Math.random()-.5)*.45};
   }).sort((a,b)=>a.sz-b.sz);
-  plan={placed,wish:buildWish(eaten),eyes:score>=30?3:score>=20?2:1};
+  plan={placed,eyes:score>=30?3:score>=20?2:1};
 }
 const HD=[];
 function hd(n,low){const im=HD[n];return im&&im.complete&&im.naturalWidth?im:low}
@@ -477,14 +467,6 @@ function drawPoster(w,h,o){
   lines.forEach((txt,idx)=>g.fillText(txt,W/2,ty+idx*54));
   g.restore();
 
-  g.save();
-  g.font='400 17px "PP Neue Montreal","Helvetica Neue",Helvetica,Arial,sans-serif';
-  const wy=ty+lines.length*54+26;
-  g.strokeStyle='#FFF700';g.lineWidth=20;g.lineJoin='round';g.lineCap='round';
-  plan.wish.forEach((wline,idx)=>g.strokeText(wline,W/2,wy+idx*21));
-  g.fillStyle='#000000';
-  plan.wish.forEach((wline,idx)=>g.fillText(wline,W/2,wy+idx*21));
-  g.restore();
   return out;
 }
 function over(){

@@ -152,3 +152,15 @@ html{touch-action:manipulation}
 #popover .seg button{border-radius:999px;font-weight:400;font-size:13px;box-shadow:none}
 #popover .seg button.on{background:#111;color:#fff}
 #popover .brushes{gap:12px;padding:3px}
+
+/* панель гаснет вместе с содержимым */
+#popover{visibility:hidden;transition:opacity .18s ease,transform .18s cubic-bezier(.2,.8,.2,1),visibility 0s linear .18s}
+#popover.open{visibility:visible;transition-delay:0s}
+/* Бильярд: под карточкой нет тени */
+[data-game=mms] .ge-card{box-shadow:none}
+/* Маска на телефоне: переворот камеры слева, на одной высоте с крестиком */
+@media (max-width:680px),(orientation:portrait) and (max-width:900px){
+ .in-site[class] [data-game=maska] .card-tools,[data-game=maska] .card-tools{top:14px;left:14px;right:auto}
+ [data-game=maska] .card-tools .mini-btn{width:44px;height:44px}
+ [data-game=maska] .face-hint{left:50%;top:23px;transform:translateX(-50%)}
+}

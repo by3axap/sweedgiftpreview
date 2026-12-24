@@ -673,9 +673,9 @@
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 .in-site .rec-badge{right:calc(72px + env(safe-area-inset-right,0px));top:calc(24px + env(safe-area-inset-top,0px))}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end22">
-<script src="shared/gift-end.js?v=20261224end22"></script>
-<script src="shared/marquee.js?v=20261224end22"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end24">
+<script src="shared/gift-end.js?v=20261224end24"></script>
+<script src="shared/marquee.js?v=20261224end24"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -909,11 +909,10 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     if (open) setPane(null);
   }
 
-  function setPane(name) {
-    if (name && state.openPane === name) name = null;
+  function setPane(name, hover) {
+    if (name && state.openPane === name) { if (hover) return; if (window.PanelHover && PanelHover.mouse) { if (name === 'text') textInput.focus(); return; } name = null; }
     state.openPane = name;
-    paneText.hidden = name !== 'text';
-    paneColors.hidden = name !== 'colors';
+    if (name) { paneText.hidden = name !== 'text'; paneColors.hidden = name !== 'colors'; }
     btnText.classList.toggle('open', name === 'text');
     btnColors.classList.toggle('open', name === 'colors');
     popover.classList.toggle('open', !!name);
@@ -924,7 +923,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         effectTrigger.classList.remove('open');
         effectTrigger.setAttribute('aria-expanded', 'false');
       }
-      if (name === 'text') {
+      if (name === 'text' && !hover) {
         setTimeout(function () { textInput.focus(); }, 40);
       }
     }
@@ -955,6 +954,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     e.stopPropagation();
     setPane('colors');
   });
+  window.GiftPanel={ buttons: [btnText, btnColors], show: function (b) { setPane(b === btnText ? 'text' : 'colors', true); }, hide: function () { setPane(null); }, isOpen: function () { return !!state.openPane; } };if(window.PanelHover)PanelHover.bind(window.GiftPanel);
   closeButtons.forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -1518,12 +1518,12 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     '  v0 *= smoothstep(0.012, 0.05, length(v0));',
     '  vec4 moved = texture2D(uPrev, vUv - v0 * uTexel * (3.0 + prev.g * 9.0));',
     '  float press = exp(-pow(dist * dist / radVar, 0.72)) * uActive;', // мягкий край: растушёвка
-    '  float energy = max(max(prev.g * 0.974, moved.g * 0.984) - 0.0012, press * (0.80 + min(speed * 1.8, 0.90)));',
+    '  float energy = max(max(prev.g * 0.974, moved.g * 0.984) - 0.0012, press * (0.66 + min(speed * 1.1, 0.42)));',
     '  vec2 pVel = moved.ba * 2.0 - 1.0;',
     '  pVel *= smoothstep(0.012, 0.05, length(pVel));',
     '  vec2 flow = curl(vUv * 5.2 + vec2(uTime * 0.28, -uTime * 0.22));',
     '  // Strong cursor pull so particles physically stretch & trail behind the cursor',
-    '  vec2 cursorPush = clamp(uVel * 3.4, vec2(-1.0), vec2(1.0)) * press * 0.8;',
+    '  vec2 cursorPush = clamp(uVel * 3.4, vec2(-1.0), vec2(1.0)) * press * 0.62;',
     '  vec2 newVel = clamp(pVel * 0.955 + flow * energy * 0.10 + cursorPush * 0.5, -1.0, 1.0);',
     '',
     '  // Advect ink further along the drag vector',
@@ -1681,14 +1681,14 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     var m = Math.min(W, H), i, d;
     var vx = pointer.vx * W, vy = pointer.vy * H, sp = Math.hypot(vx, vy); // пиксели в секунду
     if (active && sp > m * 0.05) {
-      var R = m * 0.085, n = Math.min(26, 4 + sp / m * 9) * dt * 60, k = Math.min(1, m * 1.5 / sp);
+      var R = m * 0.078, n = Math.min(19, 3 + sp / m * 6.5) * dt * 60, k = Math.min(1, m * 1.5 / sp);
       for (i = 0; i < n && drops.length < DROPS_MAX; i++) {
         var a = Math.random() * 6.2832, q = Math.sqrt(-Math.log(1 - Math.random() * 0.92)) * R, t = Math.random();
         var x = pointer.px * W + (pointer.cx - pointer.px) * W * t + Math.cos(a) * q, y = pointer.py * H + (pointer.cy - pointer.py) * H * t + Math.sin(a) * q;
         if (inkAt(x / W, y / H) < 128) continue;
-        var f = 0.35 + Math.random() * 0.9, s = Math.random();
-        drops.push({ x: x, y: y, vx: vx * k * f + Math.cos(a) * m * (0.05 + 0.22 * Math.random()), vy: vy * k * f + Math.sin(a) * m * (0.05 + 0.22 * Math.random()),
-          r: m * (0.0022 + 0.0125 * s * s * s), t: 0, life: 1.5 + Math.random() * 1.9, s: Math.random() });
+        var f = 0.28 + Math.random() * 0.74, s = Math.random();
+        drops.push({ x: x, y: y, vx: vx * k * f + Math.cos(a) * m * (0.04 + 0.18 * Math.random()), vy: vy * k * f + Math.sin(a) * m * (0.04 + 0.18 * Math.random()),
+          r: m * (0.0021 + 0.0108 * s * s * s), t: 0, life: 1.5 + Math.random() * 1.9, s: Math.random() });
       }
     }
     var drag = Math.exp(-1.9 * dt);
@@ -2070,6 +2070,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="shared/panel.js?v=20261224end22"></script>
+<script src="shared/panel.js?v=20261224end24"></script>
 </body>
 </html>

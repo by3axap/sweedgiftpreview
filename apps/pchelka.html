@@ -598,9 +598,9 @@ input[type="range"] {
 </style>
 <style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end22">
-<script src="shared/gift-end.js?v=20261224end22"></script>
-<script src="shared/marquee.js?v=20261224end22"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end24">
+<script src="shared/gift-end.js?v=20261224end24"></script>
+<script src="shared/marquee.js?v=20261224end24"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -992,11 +992,12 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     });
   }
 
-  let openPop = null;
+  let openPop = null, viewMode = null;
   function setPop(id) {
     openPop = id || null;
+    if (!openPop || openPop === 'pCard') viewMode = null;
     popEl.classList.toggle('open', !!openPop);
-    document.querySelectorAll('#popover .pane').forEach(p => {
+    if (openPop) document.querySelectorAll('#popover .pane').forEach(p => {
       p.hidden = p.id !== openPop;
     });
     document.querySelectorAll('#dock [data-pop]').forEach(b => {
@@ -1007,7 +1008,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   }
 
   function setMode(m) {
-    mode = m;
+    mode = m; viewMode = null;
     document.querySelectorAll('#dock [data-t]').forEach(b => {
       b.classList.toggle('on', b.dataset.t === mode);
     });
@@ -1020,7 +1021,7 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
         const t = btn.dataset.t;
         const popId = btn.dataset.pop;
         if (mode === t) {
-          setPop(openPop === popId ? null : popId);
+          setPop(!(window.PanelHover&&PanelHover.mouse)&&openPop === popId ? null : popId);
         } else {
           setMode(t);
           setPop(popId);
@@ -1029,12 +1030,17 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
     });
 
     $('#btnCard').addEventListener('click', () => {
-      setPop(openPop === 'pCard' ? null : 'pCard');
+      setPop(!(window.PanelHover&&PanelHover.mouse)&&openPop === 'pCard' ? null : 'pCard');
     });
 
     document.querySelectorAll('[data-close]').forEach(b => {
       b.addEventListener('click', () => setPop(null));
     });
+
+    ['pointerdown', 'input'].forEach(n => popEl.addEventListener(n, e => {
+      if (viewMode && viewMode !== mode && !e.target.closest('[data-close]')) setMode(viewMode);
+    }, true));
+    window.GiftPanel={ buttons: [...document.querySelectorAll('#dock [data-pop]')], show(b) { viewMode = b.dataset.t || null; setPop(b.dataset.pop); }, hide() { setPop(null); }, isOpen() { return !!openPop; } };if(window.PanelHover)PanelHover.bind(window.GiftPanel);
 
     document.addEventListener('pointerdown', e => {
       if (openPop && !e.target.closest('#dockWrap')) setPop(null);
@@ -1915,6 +1921,6 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
   window.addEventListener('resize', resizeBuffer);
 })();
 </script>
-<script src="shared/panel.js?v=20261224end22"></script>
+<script src="shared/panel.js?v=20261224end24"></script>
 </body>
 </html>

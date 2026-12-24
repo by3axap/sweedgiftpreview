@@ -132,7 +132,7 @@ body.modal-open .note{opacity:0;pointer-events:none}
  .note-x{top:8px;right:8px;opacity:.5}
  .note-x::after{content:"";position:absolute;inset:-10px}
  .app-close{top:max(10px,env(safe-area-inset-top));right:10px}
- .app.end .app-close{top:max(24px,calc(env(safe-area-inset-top) + 14px));right:24px} /* в углу карточки, на равном расстоянии от её краёв */
+ .app.end .app-close,.app.card .app-close{top:max(24px,calc(env(safe-area-inset-top) + 14px));right:24px} /* в углу карточки, на равном расстоянии от её краёв */
 }
 
 @media (prefers-reduced-motion:reduce){.hat,.bob,.sway{animation:none}.candy,.open .candy,.app,.app.on{transition-duration:.01s;transition-delay:0s}}
@@ -294,7 +294,7 @@ addEventListener('resize',apply);apply();
 // Сначала на экране появляется кот, потом загружается 3D-сцена. Игры здесь не загружаются: каждая лежит
 // отдельной страницей в apps/ и открывается только по клику на конфету.
 (function(){
-var V='?v=20261224gh26',files=['js/three-r170.js','js/model.js','js/env.js','js/candies/pchelka.js','js/scene.js','js/site.js','apps/shared/marquee.js'];
+var V='?v=20261224gh28',files=['js/three-r170.js','js/model.js','js/env.js','js/candies/pchelka.js','js/scene.js','js/site.js','apps/shared/marquee.js'];
 var box=document.getElementById('load'),cat=box.firstElementChild,started=false;
 function start(){
  if(started)return;started=true;

@@ -255,7 +255,7 @@ function loadCandies(){
  var total=CANDY_ORDER.length,first=CANDY_ORDER[0];
  CANDY_ORDER.forEach(function(id){
   if(id===first)return; // первая уже здесь: на ней заранее собран шейдер конфет
-  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261224gh26';
+  var s=document.createElement('script');s.async=false;s.src='js/candies/'+id+'.js?v=20261224gh28';
   s.onload=s.onerror=function(){arrived[id]=true;s.remove()};
   document.body.appendChild(s);
  });

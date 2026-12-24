@@ -81,9 +81,9 @@ button,button:focus,button:focus-visible,button:active{outline:none;-webkit-tap-
 .in-site .pick-close{display:none!important}
 .in-site .ov-close{left:max(16px,env(safe-area-inset-left,0px));right:auto;top:calc(16px + env(safe-area-inset-top,0px));width:44px;height:44px;font-size:0}
 .in-site .ov-close::before{content:"";width:11px;height:11px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(2px) rotate(45deg)}</style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end22">
-<script src="shared/gift-end.js?v=20261224end22"></script>
-<script src="shared/marquee.js?v=20261224end22"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end24">
+<script src="shared/gift-end.js?v=20261224end24"></script>
+<script src="shared/marquee.js?v=20261224end24"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -92,10 +92,12 @@ if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
 <link rel="stylesheet" href="../vendor/fonts/pp-neue-montreal/fonts.css">
 <style>*{font-synthesis:none}.dbtn svg,.mini-btn svg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}@media(hover:hover){.dbtn:hover svg,.mini-btn:hover svg{transform:scale(1.16)}}</style>
 <style>/* счёт и промахи: размер и место как у очков в Змейке */
-.score{left:calc(env(safe-area-inset-left,0px) + 16px);top:calc(env(safe-area-inset-top,0px) + 16px)}
+/* цифры стоят на одной высоте с серединой крестика (44px) */
+.score{left:calc(env(safe-area-inset-left,0px) + 16px)}
+.misses{right:16px;gap:.32em}
+.score,.misses{top:calc(env(safe-area-inset-top,0px) + 16px);height:44px;display:flex;align-items:center}
 .score b,.misses{font-size:clamp(22px,3vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1}
-.score b{margin-top:-.12em}
-.misses{right:16px;top:calc(env(safe-area-inset-top,0px) + 16px);gap:.32em;margin-top:-.12em}
+.score b,.misses span{position:relative;top:var(--dy,0px)}
 @media (max-width:680px),(max-aspect-ratio:1/1) and (max-width:900px){.score,.misses{top:max(10px,env(safe-area-inset-top,0px))}.score{left:10px}.misses{right:10px}}
 </style>
 </head>
@@ -1031,7 +1033,7 @@ addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&S.mode==
 
 /* ---------- resize: keep the reference composition, cover any screen ---------- */
 function resize(){const w=innerWidth,h=innerHeight,ar=w/h;renderer.setSize(w,h,false);
-  const ZOOM=1.42, BOT_Y=1665;
+  const ZOOM=1.38, BOT_Y=1480; // низ кадра выше обуви игрока, стол по центру
   let vw,vh,cx=960,cy;
   if(ar>=REFW/REFH){vw=REFW*ZOOM;vh=vw/ar;}
   else{vh=REFH*ZOOM;vw=vh*ar;const minVW=ar<0.85?1270:1750;if(vw<minVW){vw=minVW;vh=vw/ar;}}

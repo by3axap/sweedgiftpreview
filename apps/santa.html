@@ -421,9 +421,9 @@ input[type=range]{width:100%;margin:0;accent-color:#111111;height:22px;cursor:po
 
 </style><style>/* правки для показа внутри сайта «Сладкий подарок»: правый верхний угол занят крестиком сайта */
 </style>
-<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end22">
-<script src="shared/gift-end.js?v=20261224end22"></script>
-<script src="shared/marquee.js?v=20261224end22"></script>
+<link rel="stylesheet" href="shared/gift-ui.css?v=20261224end24">
+<script src="shared/gift-end.js?v=20261224end24"></script>
+<script src="shared/marquee.js?v=20261224end24"></script>
 <script>
 if(window.name==='gift-game'){document.documentElement.classList.add('in-site');
  // Esc возвращает на главную, если сама игра не использовала его для своего окна
@@ -640,8 +640,9 @@ function upd(){drawSV();for(const k in sl)$('#o'+k).textContent=sl[k].value+(k==
  const rr=rgb(),c=rr.join(','),hx=toHex(rr),o=sl.op.value/100,h=100-sl.soft.value;
  if($('#cPick'))$('#cPick').value=hx;
  if($('#hexIn')&&document.activeElement!==$('#hexIn'))$('#hexIn').value=hx.toUpperCase();
- if($('#brushTitle'))$('#brushTitle').textContent=tool=='erase'?'Ластик':'Кисть и цвет';
- if($('#colorSec'))$('#colorSec').hidden=(tool==='erase');}
+ if($('#brushTitle'))$('#brushTitle').textContent=vt()=='erase'?'Ластик':'Кисть и цвет';
+ if($('#colorSec'))$('#colorSec').hidden=(vt()==='erase');}
+let viewTool=null;function vt(){return viewTool||tool}
 const updUndo=()=>{$('#undo').classList.toggle('dis',!undo.length)};
 const pick=e=>{const r=$('#svw').getBoundingClientRect();Sa=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));V=1-Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));upd()};
 let dragSV=false;$('#svw').onpointerdown=e=>{dragSV=true;e.currentTarget.setPointerCapture(e.pointerId);pick(e)};
@@ -653,29 +654,31 @@ for(const k in sl)sl[k].oninput=upd;
 let openPop=null;
 const popEl=$('#popover');
 function setPop(id){
- openPop=id||null;
+ openPop=id||null;if(openPop!=='pBrush')viewTool=null;
  popEl.classList.toggle('open',!!openPop);
- document.querySelectorAll('#popover .pane').forEach(p=>p.hidden=p.id!==openPop);
+ if(openPop)document.querySelectorAll('#popover .pane').forEach(p=>p.hidden=p.id!==openPop);
  document.querySelectorAll('#dock [data-pop]').forEach(b=>{
-  const match=openPop&&(b.dataset.pop===openPop&&(b.dataset.pop!=='pBrush'||b.dataset.t===tool));
+  const match=openPop&&(b.dataset.pop===openPop&&(b.dataset.pop!=='pBrush'||b.dataset.t===vt()));
   b.classList.toggle('open',!!match);
   b.setAttribute('aria-expanded',match?'true':'false');
  });
- if(openPop==='pBrush'&&tool==='brush')drawSV();
+ if(openPop==='pBrush'&&vt()!=='erase')drawSV();
 }
 function setTool(t){
- tool=t;
+ tool=t;viewTool=null;
  document.querySelectorAll('#dock [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  upd();
 }
-$('#btnCard').onclick=()=>setPop(openPop==='pCard'?null:'pCard');
+$('#btnCard').onclick=()=>setPop(!(window.PanelHover&&PanelHover.mouse)&&openPop==='pCard'?null:'pCard');
 document.querySelectorAll('#dock [data-t]').forEach(b=>b.onclick=()=>{
  const t=b.dataset.t;
  if(t==='rotate'){setTool('rotate');setPop(null);return}
- if(tool===t){setPop(openPop==='pBrush'?null:'pBrush')}
+ if(tool===t){setPop(!(window.PanelHover&&PanelHover.mouse)&&openPop==='pBrush'?null:'pBrush')}
  else{setTool(t);setPop('pBrush')}
 });
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>setPop(null));
+['pointerdown','input'].forEach(n=>popEl.addEventListener(n,e=>{if(viewTool&&viewTool!==tool&&!e.target.closest('[data-close]'))setTool(viewTool)},true));
+window.GiftPanel={buttons:[...document.querySelectorAll('#dock [data-pop]')],show(b){viewTool=b.dataset.t||null;setPop(b.dataset.pop);upd()},hide(){setPop(null)},isOpen(){return !!openPop}};if(window.PanelHover)PanelHover.bind(window.GiftPanel);
 $('#cPick').oninput=e=>{[H,Sa,V]=hex2hsv(e.target.value);if(tool!=='brush'&&tool!=='erase')setTool('brush');upd()};
 $('#hexIn').oninput=e=>{const v=e.target.value.trim();if(/^#?[0-9a-fA-F]{6}$/.test(v)){const hx=v.startsWith('#')?v:'#'+v;[H,Sa,V]=hex2hsv(hx);if(tool!=='brush'&&tool!=='erase')setTool('brush');upd()}};
 document.addEventListener('pointerdown',e=>{if(openPop&&!e.target.closest('#dockWrap'))setPop(null)},true);
@@ -748,5 +751,5 @@ document.getElementById('save').addEventListener('click',()=>{
 });
 </script>
 
-<script src="shared/panel.js?v=20261224end22"></script>
+<script src="shared/panel.js?v=20261224end24"></script>
 </body></html>
